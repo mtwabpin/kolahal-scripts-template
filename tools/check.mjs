@@ -14,7 +14,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSyn
 import { join } from 'node:path';
 
 // As Kolahal's ScriptMeta: what `@uses` and `@on` may name.
-const USES = ['notifications', 'clipboard', 'apps', 'commands', 'dnd', 'work', 'todos', 'notes', 'reminders', 'calendar', 'feeds', 'usage', 'screen', 'effects'];
+const USES = ['notifications', 'clipboard', 'apps', 'commands', 'dnd', 'work', 'todos', 'notes', 'reminders', 'calendar', 'feeds', 'usage', 'tty', 'effects'];
 const EVENTS = ['unlock', 'charger', 'unplug', 'wifi', 'offline', 'notification', 'boot', 'headset'];
 // As Kolahal's ScriptCheck: every `@` line a script's header may have. Any other is a typo (`@evrey`).
 const DIRECTIVES = ['command', 'desc', 'usage', 'on', 'uses', 'secret', 'option', 'title', 'author', 'version', 'tags', 'every', 'at', 'notify', 'requires', 'widget', 'gives'];
@@ -23,20 +23,20 @@ const NAME = /^[a-z0-9_-]{1,40}$/;
 const PACKAGE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/;
 // `@on notification com.example.chat`: an older Kolahal would run the script for every app's notifications.
 const NOTIFY_APPS_SINCE = '0.5.18';
-// As Kolahal 0.5.17's CommandCatalog.RESERVED_NAMES: the built-in commands and their other names. Kolahal
+// As Kolahal 0.5.29's CommandCatalog.RESERVED_NAMES: the built-in commands and their other names. Kolahal
 // doesn't install a script of one of these names. Each version branch has the list of its Kolahal.
 const RESERVED = [
-  'activity', 'agenda', 'alarm', 'alarms', 'alias', 'allow', 'apps', 'backup', 'bluetooth', 'boot', 'brightness',
-  'bt', 'cal', 'call', 'calls', 'clear', 'clock', 'cls', 'config', 'contact', 'contacts', 'crashes', 'data', 'date',
-  'decode', 'dial', 'dnd', 'echo', 'edit', 'fastfetch', 'fav', 'favs', 'feed', 'feeds', 'fetch', 'font', 'fresh', 'g',
-  'help', 'hide', 'history', 'home', 'info', 'installs', 'js', 'launch', 'lock', 'log', 'ls', 'lua', 'map', 'maps',
-  'matrix', 'media', 'mp', 'neofetch', 'next', 'nfc', 'note', 'notes', 'notifications', 'notifs', 'open', 'pin',
-  'pins', 'pipes', 'play', 'prefs', 'prev', 'private', 'reboot', 'remind', 'reminders', 'rename', 'restart', 'ring',
-  'rotate', 'rss', 'scramble', 'screen', 'screen-timeout', 'screentime', 'script', 'scripts', 'search', 'set',
-  'settings', 'setup', 'shade', 'shader', 'shortcuts', 'sl', 'sms', 'source', 'status', 'stopwatch', 'storage',
-  'store', 'system', 'text', 'theme', 'time', 'timer', 'todo', 'toggles', 'top', 'torch', 'tour', 'unalias', 'unfav',
-  'unhide', 'uninstall', 'unlocks', 'unpin', 'update', 'updates', 'url', 'usage', 'vol', 'volume', 'wallpaper', 'web',
-  'widget', 'widgets', 'wifi', 'wiki', 'work', 'youtube', 'yt',
+  '=', '?', 'activity', 'agenda', 'alarm', 'alarms', 'alias', 'allow', 'api', 'apps', 'backup', 'bluetooth', 'boot',
+  'brightness', 'bt', 'cal', 'call', 'calls', 'clear', 'clock', 'cls', 'config', 'contact', 'contacts', 'crashes',
+  'data', 'date', 'decode', 'dial', 'dnd', 'echo', 'edit', 'fastfetch', 'fav', 'favs', 'feed', 'feeds', 'fetch',
+  'font', 'fresh', 'g', 'gui', 'help', 'hide', 'history', 'home', 'info', 'installs', 'js', 'launch', 'lock', 'log',
+  'ls', 'lua', 'map', 'maps', 'matrix', 'media', 'mp', 'neofetch', 'next', 'nfc', 'note', 'notes', 'notifications',
+  'notifs', 'open', 'pin', 'pins', 'pipes', 'play', 'prefs', 'prev', 'private', 'reboot', 'remind', 'reminders',
+  'rename', 'restart', 'ring', 'rotate', 'rss', 'scramble', 'screen-timeout', 'screentime', 'script', 'scripts',
+  'search', 'set', 'settings', 'setup', 'shade', 'shader', 'shaders', 'shortcuts', 'skill.md', 'sl', 'sms', 'source',
+  'status', 'stopwatch', 'storage', 'store', 'system', 'text', 'theme', 'time', 'timer', 'todo', 'toggles', 'top',
+  'torch', 'tour', 'tty', 'unalias', 'unfav', 'unhide', 'uninstall', 'unlocks', 'unpin', 'update', 'updates', 'url',
+  'usage', 'vol', 'volume', 'wallpaper', 'web', 'widget', 'widgets', 'wifi', 'wiki', 'work', 'youtube', 'yt',
 ];
 const VERSION = /^\d+(\.\d+){0,2}$/;
 const MAX_BYTES = 64 * 1024;
@@ -56,7 +56,7 @@ const NEEDS = [
   [/(?<![.\w])calendar\s*\.\s*events\b/, 'calendar', 'calendar.events()'],
   [/(?<![.\w])feeds\s*\.\s*unread\b/, 'feeds', 'feeds.unread()'],
   [/(?<![.\w])usage\s*\.\s*(today|days|data|summary|unused)\b/, 'usage', 'usage.today(), .days(), .data(), .summary() or .unused()'],
-  [/(?<![.\w])tty\s*\.\s*screen\b/, 'screen', 'tty.screen()'],
+  [/(?<![.\w])tty\s*\.\s*screen\b/, 'tty', 'tty.screen()'],
   [/(?<![.\w])shader\s*\.\s*play\b/, 'effects', 'shader.play()'],
 ];
 const REQUIRED = ['title', 'desc', 'author', 'version'];
@@ -71,9 +71,11 @@ const DEVICE_SINCE = '0.4.4';
 // As Kolahal's ScriptMeta.options: `@option name default description`, read as options.name.
 const OPTION_NAME = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
 const OPTIONS_SINCE = '0.4.7';
-// A full-screen screen of its own (`@uses screen`, tty.screen), one-off shaders (`@uses effects`,
-// shader.play) and values for shaders (`@gives`, shader.give).
+// One-off shaders (`@uses effects`, shader.play) and values for shaders (`@gives`, shader.give). This was
+// also `@uses screen`.
 const SCREEN_SINCE = '0.5.17';
+// A full screen of its own (`@uses tty`, tty.screen), called screen before 0.5.29, which no longer knows that name.
+const TTY_SINCE = '0.5.29';
 // web.open: an older Kolahal has no `web`, and stops the script with an error.
 const WEB_OPEN_SINCE = '0.5.20';
 // As Kolahal's ScriptMeta.isScreen and ScriptCheck.SCREEN_REFUSES: a script with a screen of its own runs
@@ -251,9 +253,9 @@ function check(dir) {
   for (const [call, what, shown] of NEEDS) if (call.test(body) && !uses.includes(what)) problems.push(`calls ${shown} but has no "@uses ${what}"`);
   if (on.includes('notification') && !uses.includes('notifications')) problems.push('@on notification needs "@uses notifications"');
   // A full-screen screen of its own: a command, and nothing else.
-  const screen = uses.includes('screen');
+  const screen = uses.includes('tty');
   if (screen) {
-    for (const name of SCREEN_REFUSES) if (has(code, name)) problems.push(`@${name} doesn't work with @uses screen: a script that draws a full screen runs only when you start it`);
+    for (const name of SCREEN_REFUSES) if (has(code, name)) problems.push(`@${name} doesn't work with @uses tty: a script that draws a full screen runs only when you start it`);
   }
   // Values for shaders: each name on a @gives line, and each one shader.give names declared there.
   const gives = allLines(code, 'gives');
@@ -263,8 +265,11 @@ function check(dir) {
     if (!gives.includes(m[1].toLowerCase())) problems.push(`calls shader.give("${m[1]}") but has no "@gives ${m[1].toLowerCase()}"`);
   }
   if (/(?<![.\w])shader\s*\.\s*give\b/.test(body) && !gives.length) problems.push('calls shader.give() but has no @gives line');
-  if ((screen || uses.includes('effects') || has(code, 'gives')) && !(requires && VERSION.test(requires) && !older(requires, SCREEN_SINCE))) {
-    problems.push(`uses screen, effects or @gives, so it needs "@requires ${SCREEN_SINCE}" or newer`);
+  if (screen && !(requires && VERSION.test(requires) && !older(requires, TTY_SINCE))) {
+    problems.push(`uses tty, so it needs "@requires ${TTY_SINCE}" or newer`);
+  }
+  if ((uses.includes('effects') || has(code, 'gives')) && !(requires && VERSION.test(requires) && !older(requires, SCREEN_SINCE))) {
+    problems.push(`uses effects or @gives, so it needs "@requires ${SCREEN_SINCE}" or newer`);
   }
   // As Kolahal's ScriptCheck: the first @widget line names a kind a script can fill, and maybe its size.
   const widget = directive(code, 'widget');
