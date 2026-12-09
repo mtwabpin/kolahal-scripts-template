@@ -26,6 +26,22 @@ Kolahal 0.5.15 or newer can add a source.
 - Each script describes itself in its first lines: `@title`, `@desc`, `@author` and `@version` are
   needed. [Describing a script](https://mtwabpin.github.io/kolahal/scripting/overview/#describing-a-script)
   lists every line.
+- A script that uses the internet lists every host it reaches, and names the service it talks to
+  (Kolahal 0.5.36 shows them before you turn it on, and stops a request to any other host):
+
+  ```js
+  // @connects api.urbandictionary.com
+  // @service Urban Dictionary
+  // @terms https://urbandictionary.help/tos/
+  // @content people
+  ```
+
+  `@connects`: hosts separated by spaces, with no `https://`, path or port; `*.example.com` for any
+  subdomain of example.com, or `*` alone for addresses you give it, such as a feed's. `@service`: the
+  service's name as people know it. `@terms`: its terms or privacy page, an `https://` address.
+  `@content`: what its answers are: `ai`, `people` (written by people on the web) or `data` (the
+  default). The check fails a script that uses the internet without `@connects`. An older Kolahal
+  ignores these lines.
 - Push to `main`. The **Scripts** workflow checks every script (`tools/check.mjs`) and publishes
   `index.json` and the scripts on GitHub Pages. A script that fails a check stops the publish, and
   the workflow's log says why.
