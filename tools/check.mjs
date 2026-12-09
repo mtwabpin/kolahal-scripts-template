@@ -17,7 +17,7 @@ import { join } from 'node:path';
 const USES = ['notifications', 'clipboard', 'apps', 'commands', 'dnd', 'work', 'todos', 'notes', 'reminders', 'calendar', 'feeds', 'usage', 'tty', 'effects'];
 const EVENTS = ['unlock', 'charger', 'unplug', 'wifi', 'offline', 'notification', 'boot', 'headset'];
 // As Kolahal's ScriptCheck: every `@` line a script's header may have. Any other is a typo (`@evrey`).
-const DIRECTIVES = ['command', 'desc', 'usage', 'on', 'uses', 'secret', 'option', 'title', 'author', 'version', 'tags', 'every', 'at', 'notify', 'requires', 'widget', 'gives', 'icon'];
+const DIRECTIVES = ['command', 'desc', 'usage', 'on', 'uses', 'secret', 'option', 'title', 'author', 'version', 'tags', 'every', 'at', 'notify', 'requires', 'widget', 'gives', 'icon', 'connects', 'service', 'terms', 'content'];
 const NAME = /^[a-z0-9_-]{1,40}$/;
 // As Kolahal 0.5.18's ScriptMeta.PACKAGE: an app's package name after `@on notification`.
 const PACKAGE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/;
@@ -63,6 +63,20 @@ const REQUIRED = ['title', 'desc', 'author', 'version'];
 // As Kolahal's ScriptMeta.secrets: `@secret NAME site[,site] description`.
 const SECRET_NAME = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
 const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+// As Kolahal's ScriptMeta.usesInternet: a script that names one of these may reach the internet.
+const INTERNET = /\b(http|rss|url|image|web)\b|\blauncher\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*launcher\b/;
+// As Kolahal's ScriptMeta.connects (0.5.36): `@connects api.example.com *.example.com`, or `*` alone for any
+// address. A host has no scheme, path or port.
+const CONNECTS_HOST = new RegExp(`^(\\*\\.)?${HOST.source.slice(1, -1)}$`);
+// As Kolahal's ScriptMeta.content: what a service's answers are; data when there is no @content line.
+const CONTENT = ['ai', 'people', 'data'];
+// AI services' API hosts: a script that reaches one says `@content ai`.
+const AI_HOSTS = [
+  'api.anthropic.com', 'api.openai.com', 'generativelanguage.googleapis.com', 'api.mistral.ai', 'api.groq.com',
+  'openrouter.ai', 'api.deepseek.com', 'api.x.ai', 'api.cohere.com', 'api.perplexity.ai', 'api.together.xyz',
+];
+// Kolahal's own website, and the domains kept for examples: no outside service.
+const OWN_HOSTS = ['mtwabpin.github.io', 'example.com', 'example.org', 'example.net'];
 const SECRETS_SINCE = '0.4.0';
 // fmt.*, md.* and logs(): an older Kolahal stops the script with an error.
 const STYLES_SINCE = '0.4.1';
@@ -341,6 +355,27 @@ function check(dir) {
   if (/(?<![.\w])web\s*\.\s*open\b/.test(body) && !(requires && VERSION.test(requires) && !older(requires, WEB_OPEN_SINCE))) {
     problems.push(`calls web.open(), so it needs "@requires ${WEB_OPEN_SINCE}" or newer`);
   }
+  // The hosts it reaches and the service it names (Kolahal 0.5.36). An older Kolahal ignores these lines.
+  const hosts = [...new Set(allLines(code, 'connects'))];
+  if (INTERNET.test(code) && !hosts.length) problems.push('uses the internet but has no "@connects <host>": every host it reaches, like api.example.com, or * for any address you give it');
+  for (const h of hosts) if (h !== '*' && !CONNECTS_HOST.test(h)) problems.push(`@connects ${h}: a host like api.example.com, *.example.com or * (no https://, path or port)`);
+  if (hosts.includes('*') && hosts.length > 1) problems.push('@connects *: * stands alone, as it covers every host');
+  for (const name of ['service', 'terms', 'content']) {
+    const count = [...code.matchAll(new RegExp(`^\\s*(--|//)\\s*@${name}\\b`, 'gm'))].length;
+    if (count > 1) problems.push(`@${name}: named twice`);
+    if (count && !directive(code, name)) problems.push(`@${name}: ${{ service: 'give the service\'s name, like Urban Dictionary', terms: 'give an address, like https://example.com/terms', content: `give a kind (${CONTENT.join(', ')})` }[name]}`);
+  }
+  const terms = directive(code, 'terms');
+  if (terms && !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(terms)) problems.push(`@terms ${terms}: an https address of the service's terms or privacy page`);
+  const content = directive(code, 'content');
+  if (content && !CONTENT.includes(content.toLowerCase())) problems.push(`@content ${content}: one of ${CONTENT.join(', ')}`);
+  const ai = hosts.find((h) => AI_HOSTS.includes(h));
+  if (ai && content?.toLowerCase() !== 'ai') problems.push(`reaches ${ai}, an AI service, but has no "@content ai"`);
+  if (hosts.some((h) => h !== '*' && !OWN_HOSTS.includes(h))) {
+    const unsaid = ['service', 'terms'].filter((n) => !directive(code, n));
+    if (unsaid.length) warnings.push(`no ${unsaid.map((n) => `@${n}`).join(' or ')} line: Kolahal's notice names the service and links its terms or privacy page`);
+  }
+
   const every = directive(code, 'every');
   if (every && !interval(every)) problems.push(`@every ${every}: use 15m, 2h or 1d`);
   const at = (directive(code, 'at') ?? '').split(/[,\s]+/).filter(Boolean);
