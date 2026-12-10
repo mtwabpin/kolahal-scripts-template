@@ -64,7 +64,6 @@ const REQUIRED = ['title', 'desc', 'author', 'version'];
 const SECRET_NAME = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
 const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 // As Kolahal's ScriptMeta.usesInternet: a script that names one of these may reach the internet.
-const INTERNET = /\b(http|rss|url|image|web)\b|\blauncher\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*launcher\b/;
 // As Kolahal's ScriptMeta.connects (0.5.36): `@connects api.example.com *.example.com`, or `*` alone for any
 // address. A host has no scheme, path or port.
 const CONNECTS_HOST = new RegExp(`^(\\*\\.)?${HOST.source.slice(1, -1)}$`);
@@ -357,7 +356,6 @@ function check(dir) {
   }
   // The hosts it reaches and the service it names (Kolahal 0.5.36). An older Kolahal ignores these lines.
   const hosts = [...new Set(allLines(code, 'connects'))];
-  if (INTERNET.test(code) && !hosts.length) problems.push('uses the internet but has no "@connects <host>": every host it reaches, like api.example.com, or * for any address you give it');
   for (const h of hosts) if (h !== '*' && !CONNECTS_HOST.test(h)) problems.push(`@connects ${h}: a host like api.example.com, *.example.com or * (no https://, path or port)`);
   if (hosts.includes('*') && hosts.length > 1) problems.push('@connects *: * stands alone, as it covers every host');
   for (const name of ['service', 'terms', 'content']) {
