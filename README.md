@@ -1,9 +1,9 @@
-# Your Kolahal scripts
+# Your Kolahal plugins
 
-A repository of your own scripts for [Kolahal](https://github.com/mtwabpin/kolahal), the
-touch and type optimized launcher for Android. Kolahal lists them in **Scripts → Get more scripts**,
+A repository of your own plugins for [Kolahal](https://github.com/mtwabpin/kolahal), the
+touch optimized terminal style launcher for Android. Kolahal lists them in **Plugins → Get more plugins**,
 beside [kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts), and installs them from here.
-You add and update scripts when you like: nobody else has to review or merge them.
+You add and update plugins when you like: nobody else has to review or merge them.
 
 ## Set it up
 
@@ -11,24 +11,23 @@ You add and update scripts when you like: nobody else has to review or merge the
    reads public repositories only.
 2. In your new repository, open **Settings → Pages**, and under **Build and deployment** set
    **Source** to **GitHub Actions**.
-3. Open **Actions**, choose **Scripts**, and press **Run workflow**. When it has finished, your
+3. Open **Actions**, choose **Plugins**, and press **Run workflow**. When it has finished, your
    list is at `https://<your user name>.github.io/<repository name>/index.json`.
-4. In Kolahal, open **Scripts → Get more scripts → Sources**, tap **Add source**, and type
-   `<your user name>/<repository name>`. Or type `script source add <your user name>/<repository name>`
+4. In Kolahal, open **Plugins → Get more plugins → Sources**, tap **Add source**, and type
+   `<your user name>/<repository name>`. Or type `plugin source add <your user name>/<repository name>`
    at the prompt.
 
 Kolahal 0.5.15 or newer can add a source.
 
-## Add your scripts
+## Add your plugins
 
-- Put each script in its own folder: `scripts/<name>/<name>.lua` or `scripts/<name>/<name>.js`. The
+- Put each plugin in its own folder: `scripts/<name>/<name>.lua` or `scripts/<name>/<name>.js`. The
   name is the command you type to run it: up to 40 of `a-z`, `0-9`, `-` and `_`.
-- Each script describes itself in its first lines: `@title`, `@desc`, `@author` and `@version` are
-  needed. [Describing a script](https://mtwabpin.github.io/kolahal/scripting/overview/#describing-a-script)
+- Each plugin describes itself in its first lines: `@title`, `@desc`, `@author` and `@version` are
+  needed. [Describing a plugin](https://mtwabpin.github.io/kolahal/scripting/overview/#describing-a-plugin)
   lists every line.
-- A script that uses the internet may list the hosts it reaches, and name the service it talks to.
-  The lines are optional: without `@connects` a script may reach any site its Internet access allows.
-  With them, Kolahal 0.5.36 shows the hosts and the service before you turn it on, and stops a
+- A plugin that uses the internet may list the hosts it reaches, and name the service it talks to.
+  Kolahal 0.5.36 shows the hosts and the service before you turn it on, and stops a
   request to any other host:
 
   ```js
@@ -42,12 +41,11 @@ Kolahal 0.5.15 or newer can add a source.
   subdomain of example.com, or `*` alone for addresses you give it, such as a feed's. `@service`: the
   service's name as people know it. `@terms`: its terms or privacy page, an `https://` address.
   `@content`: what its answers are: `ai`, `people` (written by people on the web) or `data` (the
-  default). The check accepts a script without them. An older Kolahal
-  ignores these lines.
-- Push to `main`. The **Scripts** workflow checks every script (`tools/check.mjs`) and publishes
-  `index.json` and the scripts on GitHub Pages. A script that fails a check stops the publish, and
+  default). An older Kolahal ignores these lines.
+- Push to `main`. The **Plugins** workflow checks every plugin (`tools/check.mjs`) and publishes
+  `index.json` and the plugins on GitHub Pages. A plugin that fails a check stops the publish, and
   the workflow's log says why.
-- In Kolahal, Get more scripts shows the new version as an update. It keeps the list for an hour;
+- In Kolahal, Get more plugins shows the new version as an update. It keeps the list for an hour;
   the refresh button at the top reads it again at once.
 
 Shaders (Kolahal 0.5.17 or newer) go in `shaders/<name>/<name>.agsl`, with a full
@@ -55,28 +53,28 @@ Shaders (Kolahal 0.5.17 or newer) go in `shaders/<name>/<name>.agsl`, with a ful
 the same way.
 
 `scripts/hello` and `scripts/hello-js` are examples, so there is something to publish at first.
-Delete them when you have scripts of your own.
+Delete them when you have plugins of your own.
 
-To write a script, start with the [scripting guide](https://mtwabpin.github.io/kolahal/scripting/overview/)
-and the [API](https://mtwabpin.github.io/kolahal/scripting/api/). The `template-…` scripts in
-[kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts/tree/main/scripts) are commented
+To write a plugin, start with the [scripting guide](https://mtwabpin.github.io/kolahal/scripting/overview/)
+and the [API](https://mtwabpin.github.io/kolahal/scripting/api/). The `template-…` plugins in
+[kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts/tree/main/plugins) are commented
 starting points: a command, a timer, an event on the phone, an API key, a fetch, log lines and widgets.
 
 ## A branch for a Kolahal version
 
 Nothing changes while you use `main` alone. A branch named after a Kolahal version, such as
 `0.5.17`, is published for that version too, as `…/0.5.17/index.json`: Kolahal 0.5.17 or newer reads
-the list of its own version first, and `main`'s when there is none. A script that needs a Kolahal
+the list of its own version first, and `main`'s when there is none. A plugin that needs a Kolahal
 that isn't released yet can wait there, checked by that branch's own `tools/check.mjs`.
 
 ## How Kolahal uses it
 
-- Kolahal reads `index.json`, which lists every script with its SHA-256 checksum, and installs a
-  script only when the downloaded file matches it.
-- A script you install arrives as any script from Get more scripts does: switching it on shows what
+- Kolahal reads `index.json`, which lists every plugin with its SHA-256 checksum, and installs a
+  plugin only when the downloaded file matches it.
+- A plugin you install arrives as any plugin from Get more plugins does: switching it on shows what
   it asks to use, and you can switch any of it off.
-- Kolahal doesn't check the scripts in this repository. Anyone who adds it as a source trusts you,
-  so keep it to scripts you would run yourself.
+- Kolahal doesn't check the plugins in this repository. Anyone who adds it as a source trusts you,
+  so keep it to plugins you would run yourself.
 
 ## Keeping the checker current
 

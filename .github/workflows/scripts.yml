@@ -1,4 +1,4 @@
-name: Scripts
+name: Plugins
 
 # Checks each script (tools/check.mjs) on every pull request, and on every push to main or to a branch
 # named like a Kolahal version, such as 0.5.17.
@@ -39,7 +39,7 @@ jobs:
       # luac checks Lua syntax; JavaScript is checked by Node itself.
       - run: sudo apt-get update -q && sudo apt-get install -y -q lua5.4
 
-      - name: Check every script
+      - name: Check every plugin
         run: node tools/check.mjs
 
   # A version branch that passed: publish it, by running this workflow on main. A run started with
@@ -83,7 +83,7 @@ jobs:
 
       # Exit status 2: built, but a version branch failed its check (the deploy job fails after it publishes).
       - id: site
-        name: Check every script, and build the site from main and each version branch
+        name: Check every plugin, and build the site from main and each version branch
         env:
           LIVE: ${{ steps.pages.outputs.base_url }}
         run: node tools/site.mjs --out _site --live "$LIVE" || [ $? -eq 2 ]

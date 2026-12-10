@@ -23,7 +23,7 @@ const NAME = /^[a-z0-9_-]{1,40}$/;
 const PACKAGE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/;
 // `@on notification com.example.chat`: an older Kolahal would run the script for every app's notifications.
 const NOTIFY_APPS_SINCE = '0.5.18';
-// As Kolahal 0.5.29's CommandCatalog.RESERVED_NAMES: the built-in commands and their other names. Kolahal
+// As Kolahal 0.5.37's CommandCatalog.RESERVED_NAMES: the built-in commands and their other names. Kolahal
 // doesn't install a script of one of these names. Each version branch has the list of its Kolahal.
 const RESERVED = [
   '=', '?', 'activity', 'agenda', 'alarm', 'alarms', 'alias', 'allow', 'api', 'apps', 'backup', 'bluetooth', 'boot',
@@ -31,7 +31,7 @@ const RESERVED = [
   'data', 'date', 'decode', 'dial', 'dnd', 'echo', 'edit', 'fastfetch', 'fav', 'favs', 'feed', 'feeds', 'fetch',
   'font', 'fresh', 'g', 'gui', 'help', 'hide', 'history', 'home', 'info', 'installs', 'js', 'launch', 'lock', 'log',
   'ls', 'lua', 'map', 'maps', 'matrix', 'media', 'mp', 'neofetch', 'next', 'nfc', 'note', 'notes', 'notifications',
-  'notifs', 'open', 'pin', 'pins', 'pipes', 'play', 'prefs', 'prev', 'private', 'reboot', 'remind', 'reminders',
+  'notifs', 'open', 'pin', 'pins', 'pipes', 'play', 'plugin', 'plugins', 'prefs', 'prev', 'private', 'reboot', 'remind', 'reminders',
   'rename', 'restart', 'ring', 'rotate', 'rss', 'scramble', 'screen-timeout', 'screentime', 'script', 'scripts',
   'search', 'set', 'settings', 'setup', 'shade', 'shader', 'shaders', 'shortcuts', 'skill.md', 'sl', 'sms', 'source',
   'status', 'stopwatch', 'storage', 'store', 'system', 'text', 'theme', 'time', 'timer', 'todo', 'toggles', 'top',
@@ -235,7 +235,7 @@ function check(dir) {
   const warnings = [];
   const files = readdirSync(join('scripts', dir)).filter((f) => /\.(lua|js)$/.test(f));
   if (!NAME.test(dir)) problems.push('folder name: lowercase letters, digits, - and _ only, up to 40');
-  if (RESERVED.includes(dir)) problems.push(`folder name: ${dir} is a Kolahal command, so Kolahal doesn't install a script of that name`);
+  if (RESERVED.includes(dir)) problems.push(`folder name: ${dir} is a Kolahal command, so Kolahal doesn't install a plugin of that name`);
   if (files.length !== 1) return { problems: [...problems, `one .lua or .js file per folder, found ${files.length}`] };
   const file = files[0];
   const lang = file.endsWith('.js') ? 'js' : 'lua';
@@ -258,7 +258,7 @@ function check(dir) {
   if (requires && !VERSION.test(requires)) problems.push(`@requires ${requires}: a Kolahal version like 0.4.0`);
   const uses = allLines(code, 'uses');
   const { events: on, named: onApps, problems: onProblems } = readOn(code);
-  for (const u of uses) if (!USES.includes(u)) problems.push(`@uses ${u}: not something a script can ask for (${USES.join(', ')})`);
+  for (const u of uses) if (!USES.includes(u)) problems.push(`@uses ${u}: not something a plugin can ask for (${USES.join(', ')})`);
   problems.push(...onProblems);
   if (onApps && !(requires && VERSION.test(requires) && !older(requires, NOTIFY_APPS_SINCE))) {
     problems.push(`@on notification names apps, so it needs "@requires ${NOTIFY_APPS_SINCE}" or newer`);
@@ -268,7 +268,7 @@ function check(dir) {
   // A full-screen screen of its own: a command, and nothing else.
   const screen = uses.includes('tty');
   if (screen) {
-    for (const name of SCREEN_REFUSES) if (has(code, name)) problems.push(`@${name} doesn't work with @uses tty: a script that draws a full screen runs only when you start it`);
+    for (const name of SCREEN_REFUSES) if (has(code, name)) problems.push(`@${name} doesn't work with @uses tty: a plugin that draws a full screen runs only when you start it`);
   }
   // Values for shaders: each name on a @gives line, and each one shader.give names declared there.
   const gives = allLines(code, 'gives');
@@ -496,7 +496,7 @@ function paramProblem(line) {
 function followProblem(text) {
   const id = [...text.toLowerCase().matchAll(VALUE_ID)].map((m) => m[0])
     .find((w) => OWN_VALUES.includes(w) || w.includes('.'));
-  if (!id) return `names no value: ${OWN_VALUES.slice(0, 4).join(', ')}, unlocks, screen, away… or a script's, such as weather.rain`;
+  if (!id) return `names no value: ${OWN_VALUES.slice(0, 4).join(', ')}, unlocks, screen, away… or a plugin's, such as weather.rain`;
   if (VALUE_GROUPS.includes(id.split('.')[0]) && !OWN_VALUES.includes(id)) return `${id} isn't one of Kolahal's values`;
   return null;
 }
@@ -642,5 +642,5 @@ if (out > 0) {
   // `shaders` is beside `scripts` and format stays 1: a Kolahal from before shaders reads only `scripts`.
   const index = { format: 1, commit: process.env.GITHUB_SHA ?? null, scripts: entries, ...(shaders.length ? { shaders } : {}) };
   writeFileSync(join(site, 'index.json'), JSON.stringify(index, null, 2) + '\n');
-  console.log(`wrote ${join(site, 'index.json')}: ${entries.length} scripts, ${shaders.length} shaders`);
+  console.log(`wrote ${join(site, 'index.json')}: ${entries.length} plugins, ${shaders.length} shaders`);
 }

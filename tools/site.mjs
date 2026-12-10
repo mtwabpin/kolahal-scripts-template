@@ -96,7 +96,7 @@ if (existsSync(out) && readdirSync(out).length) {
 
 console.log(`== the root, from ${git('rev-parse', '--abbrev-ref', 'HEAD')}`);
 if (!check(process.cwd(), out, process.env.GITHUB_SHA ?? git('rev-parse', 'HEAD'))) {
-  console.log('::error::The scripts at the root failed their check, so nothing is published');
+  console.log('::error::The plugins at the root failed their check, so nothing is published');
   process.exit(1);
 }
 
