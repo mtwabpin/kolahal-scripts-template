@@ -356,6 +356,9 @@ function check(dir) {
   }
   // The hosts it reaches and the service it names (Kolahal 0.5.36). An older Kolahal ignores these lines.
   const hosts = [...new Set(allLines(code, 'connects'))];
+  // A line with no host reaches none: Kolahal would block every request, and its notice would name no site.
+  const connectsLines = [...code.matchAll(/^\s*(--|\/\/)\s*@connects\b(.*)$/gm)];
+  if (connectsLines.some((m) => !m[2].split(/[,\s]+/).some(Boolean))) problems.push('@connects: give a host, like api.example.com, *.example.com or *');
   for (const h of hosts) if (h !== '*' && !CONNECTS_HOST.test(h)) problems.push(`@connects ${h}: a host like api.example.com, *.example.com or * (no https://, path or port)`);
   if (hosts.includes('*') && hosts.length > 1) problems.push('@connects *: * stands alone, as it covers every host');
   for (const name of ['service', 'terms', 'content']) {
