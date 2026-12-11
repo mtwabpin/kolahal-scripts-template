@@ -58,7 +58,7 @@ Delete them when you have plugins of your own.
 To write a plugin, start with the [scripting guide](https://mtwabpin.github.io/kolahal/scripting/overview/)
 and the [API](https://mtwabpin.github.io/kolahal/scripting/api/). The `template-…` plugins in
 [kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts/tree/main/plugins) are commented
-starting points: a command, a timer, an event on the phone, an API key, a fetch, log lines and widgets.
+starting points: a command, a timer, an event on the phone, an API key, a fetch, log lines, widgets and a page.
 
 ## A branch for a Kolahal version
 
