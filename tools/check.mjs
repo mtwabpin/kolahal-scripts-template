@@ -91,8 +91,9 @@ const SCREEN_SINCE = '0.5.17';
 const TTY_SINCE = '0.5.29';
 // web.open: an older Kolahal has no `web`, and stops the script with an error.
 const WEB_OPEN_SINCE = '0.5.20';
-// page.show: a plugin's page of cards and buttons (`@page`). An older Kolahal has no `page`, and stops the
-// script with an error.
+// page.show: a plugin's page of cards and buttons (`@page`); page.log, the same page in the log; and the time
+// words fmt.clock, fmt.day, fmt.ago and fmt.duration. An older Kolahal has none of them, and stops the script with
+// an error.
 const PAGE_SINCE = '0.5.38';
 // As Kolahal's ScriptMeta.isScreen and ScriptCheck.SCREEN_REFUSES: a script with a screen of its own runs
 // only when you start it, so these lines would count for nothing in it.
@@ -359,6 +360,13 @@ function check(dir) {
   }
   if (/(?<![.\w])page\s*\.\s*show\b/.test(body) && !(requires && VERSION.test(requires) && !older(requires, PAGE_SINCE))) {
     problems.push(`calls page.show(), so it needs "@requires ${PAGE_SINCE}" or newer`);
+  }
+  if (/(?<![.\w])page\s*\.\s*log\b/.test(body) && !(requires && VERSION.test(requires) && !older(requires, PAGE_SINCE))) {
+    problems.push(`calls page.log(), so it needs "@requires ${PAGE_SINCE}" or newer`);
+  }
+  const timeWord = /(?<![.\w])fmt\s*\.\s*(clock|day|ago|duration)\b/.exec(body);
+  if (timeWord && !(requires && VERSION.test(requires) && !older(requires, PAGE_SINCE))) {
+    problems.push(`calls fmt.${timeWord[1]}(), so it needs "@requires ${PAGE_SINCE}" or newer`);
   }
   // The hosts it reaches and the service it names (Kolahal 0.5.36). An older Kolahal ignores these lines.
   const hosts = [...new Set(allLines(code, 'connects'))];
