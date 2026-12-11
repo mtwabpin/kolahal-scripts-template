@@ -17,7 +17,7 @@ import { join } from 'node:path';
 const USES = ['notifications', 'clipboard', 'apps', 'commands', 'dnd', 'work', 'todos', 'notes', 'reminders', 'calendar', 'feeds', 'usage', 'tty', 'effects'];
 const EVENTS = ['unlock', 'charger', 'unplug', 'wifi', 'offline', 'notification', 'boot', 'headset'];
 // As Kolahal's ScriptCheck: every `@` line a script's header may have. Any other is a typo (`@evrey`).
-const DIRECTIVES = ['command', 'desc', 'usage', 'on', 'uses', 'secret', 'option', 'title', 'author', 'version', 'tags', 'every', 'at', 'notify', 'requires', 'widget', 'gives', 'icon', 'connects', 'service', 'terms', 'content'];
+const DIRECTIVES = ['command', 'desc', 'usage', 'on', 'uses', 'secret', 'option', 'title', 'author', 'version', 'tags', 'every', 'at', 'notify', 'requires', 'widget', 'page', 'gives', 'icon', 'connects', 'service', 'terms', 'content'];
 const NAME = /^[a-z0-9_-]{1,40}$/;
 // As Kolahal 0.5.18's ScriptMeta.PACKAGE: an app's package name after `@on notification`.
 const PACKAGE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/;
@@ -91,6 +91,9 @@ const SCREEN_SINCE = '0.5.17';
 const TTY_SINCE = '0.5.29';
 // web.open: an older Kolahal has no `web`, and stops the script with an error.
 const WEB_OPEN_SINCE = '0.5.20';
+// page.show: a plugin's page of cards and buttons (`@page`). An older Kolahal has no `page`, and stops the
+// script with an error.
+const PAGE_SINCE = '0.5.38';
 // As Kolahal's ScriptMeta.isScreen and ScriptCheck.SCREEN_REFUSES: a script with a screen of its own runs
 // only when you start it, so these lines would count for nothing in it.
 const SCREEN_REFUSES = ['every', 'at', 'on', 'widget'];
@@ -353,6 +356,9 @@ function check(dir) {
   }
   if (/(?<![.\w])web\s*\.\s*open\b/.test(body) && !(requires && VERSION.test(requires) && !older(requires, WEB_OPEN_SINCE))) {
     problems.push(`calls web.open(), so it needs "@requires ${WEB_OPEN_SINCE}" or newer`);
+  }
+  if (/(?<![.\w])page\s*\.\s*show\b/.test(body) && !(requires && VERSION.test(requires) && !older(requires, PAGE_SINCE))) {
+    problems.push(`calls page.show(), so it needs "@requires ${PAGE_SINCE}" or newer`);
   }
   // The hosts it reaches and the service it names (Kolahal 0.5.36). An older Kolahal ignores these lines.
   const hosts = [...new Set(allLines(code, 'connects'))];
