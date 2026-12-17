@@ -480,8 +480,11 @@ const VALUE_ID = /[a-z0-9_][a-z0-9_-]*\.[a-z][a-z0-9_-]*|[a-z][a-z0-9_]*/g;
 const FPS_MAX = 30;
 const SETTLES = [0.5, 60];
 // As Kolahal's ShaderMeta.Image: `// @image photo Photo` gives a shader a photo the person picks, drawn through
-// `uniform shader photo;` with its size in `uniform float2 photoSize;`. One per shader, since Kolahal 1.4.0.
+// `uniform shader photo;` with its size in `uniform float2 photoSize;`. One per shader, since Kolahal 1.4.0. Optional:
+// without one the shader draws in the theme's colors. A last word `required` (`// @image photo Photo required`) says it
+// means little without one, and Kolahal draws it on no widget card; the word is no part of the label.
 const IMAGE_LINE = /^([A-Za-z_]\w*)(?:\s+(.*))?$/;
+const IMAGE_REQUIRED = /(?:^|\s)required$/i;
 const IMAGE_SINCE = '1.4.0';
 
 /** The shader's header, as Kolahal's ShaderMeta reads it: each `// @name value`, the first of a name. */
@@ -558,9 +561,10 @@ function checkShader(dir) {
   // A photo the person picks: the first @image line, with a name that Kolahal doesn't set.
   const imageLines = code.split('\n').map((line) => /^\s*\/\/\s*@([A-Za-z]+)\b[ \t]*(.*)$/.exec(line))
     .filter((m) => m && m[1].toLowerCase() === 'image').map((m) => m[2].trim());
-  const imageName = imageLines.length ? IMAGE_LINE.exec(imageLines[0])?.[1] ?? null : null;
+  const imageLine = imageLines.length ? IMAGE_LINE.exec(imageLines[0]) : null;
+  const imageName = imageLine?.[1] ?? null;
   const image = imageName && imageName !== 'content' && !UNIFORMS[imageName] && !UNIFORMS[`${imageName}Size`]
-    ? { name: imageName, size: `${imageName}Size` } : null;
+    ? { name: imageName, size: `${imageName}Size`, required: IMAGE_REQUIRED.test((imageLine[2] ?? '').trim()) } : null;
   if (imageLines.length && !image) warnings.push(`@image ${imageLines[0]}: write "@image photo Photo", a name that Kolahal doesn't set, then a label; Kolahal leaves the line out`);
   for (const line of imageLines.slice(1)) warnings.push(`@image ${line}: a shader takes one photo; Kolahal leaves the line out`);
   if (image && requires && VERSION.test(requires) && older(requires, IMAGE_SINCE)) {
@@ -628,6 +632,8 @@ function checkShader(dir) {
   return {
     problems,
     warnings,
+    // How the @image line was read, for the line that says the shader is ok.
+    photo: image && `@image ${image.name}: ${image.required ? 'required' : 'optional'}`,
     entry: {
       name: dir,
       path,
@@ -664,13 +670,13 @@ for (const dir of dirs) {
 }
 const shaders = [];
 for (const dir of folders('shaders')) {
-  const { problems, warnings, entry } = checkShader(dir);
+  const { problems, warnings, entry, photo } = checkShader(dir);
   for (const w of warnings ?? []) console.log(`::warning file=shaders/${dir}::${dir}: ${w}`);
   if (problems.length) {
     failed = true;
     for (const p of problems) console.log(`::error file=shaders/${dir}::${dir}: ${p}`);
   } else {
-    console.log(`ok  ${entry.path}  ${entry.title} ${entry.version}`);
+    console.log(`ok  ${entry.path}  ${entry.title} ${entry.version}${photo ? `  (${photo})` : ''}`);
     shaders.push(entry);
   }
 }
