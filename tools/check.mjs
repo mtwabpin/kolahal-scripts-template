@@ -477,6 +477,10 @@ const VALUE_ID = /[a-z0-9_][a-z0-9_-]*\.[a-z][a-z0-9_-]*|[a-z][a-z0-9_]*/g;
 // warning, as in Kolahal: the shader works without it.
 const FPS_MAX = 30;
 const SETTLES = [0.5, 60];
+// As Kolahal's ShaderMeta.Image: `// @image photo Photo` gives a shader a photo the person picks, drawn through
+// `uniform shader photo;` with its size in `uniform float2 photoSize;`. One per shader, since Kolahal 1.4.0.
+const IMAGE_LINE = /^([A-Za-z_]\w*)(?:\s+(.*))?$/;
+const IMAGE_SINCE = '1.4.0';
 
 /** The shader's header, as Kolahal's ShaderMeta reads it: each `// @name value`, the first of a name. */
 function shaderHeader(code) {
@@ -549,7 +553,19 @@ function checkShader(dir) {
   const settles = tags.get('settles');
   if (settles !== undefined && !(NUMBER.test(settles) && Number(settles) >= SETTLES[0] && Number(settles) <= SETTLES[1])) warnings.push(`@settles ${settles}: the seconds, from ${SETTLES[0]} to ${SETTLES[1]}; Kolahal leaves the line out`);
 
-  // The uniforms, outside comments: content is the only input, and those Kolahal sets have its types.
+  // A photo the person picks: the first @image line, with a name that Kolahal doesn't set.
+  const imageLines = code.split('\n').map((line) => /^\s*\/\/\s*@([A-Za-z]+)\b[ \t]*(.*)$/.exec(line))
+    .filter((m) => m && m[1].toLowerCase() === 'image').map((m) => m[2].trim());
+  const imageName = imageLines.length ? IMAGE_LINE.exec(imageLines[0])?.[1] ?? null : null;
+  const image = imageName && imageName !== 'content' && !UNIFORMS[imageName] && !UNIFORMS[`${imageName}Size`]
+    ? { name: imageName, size: `${imageName}Size` } : null;
+  if (imageLines.length && !image) warnings.push(`@image ${imageLines[0]}: write "@image photo Photo", a name that Kolahal doesn't set, then a label; Kolahal leaves the line out`);
+  for (const line of imageLines.slice(1)) warnings.push(`@image ${line}: a shader takes one photo; Kolahal leaves the line out`);
+  if (image && requires && VERSION.test(requires) && older(requires, IMAGE_SINCE)) {
+    problems.push(`@image ${image.name}: a photo, so it needs "@requires ${IMAGE_SINCE}" or newer: Kolahal before ${IMAGE_SINCE} refuses its photo's uniform`);
+  }
+
+  // The uniforms, outside comments: content is the only input besides a photo's, and those Kolahal sets have its types.
   const body = code.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ' ');
   const uniforms = [...body.matchAll(/(layout\s*\(\s*color\s*\)\s*)?\buniform\s+([A-Za-z_]\w*)\s+([^;]+);/g)]
     .flatMap((m) => m[3].split(',').map((n) => n.trim()).filter(Boolean)
@@ -571,7 +587,7 @@ function checkShader(dir) {
       continue;
     }
     const [, name, , , rest] = PARAM_LINE.exec(line);
-    if (UNIFORMS[name] || name === 'content') problems.push(`@param ${name}: Kolahal sets ${name}, so it can't be a parameter`);
+    if (UNIFORMS[name] || name === 'content' || (image && (name === image.name || name === image.size))) problems.push(`@param ${name}: Kolahal sets ${name}, so it can't be a parameter`);
     else if (params.includes(name)) problems.push(`@param ${name}: named twice`);
     else if (!uniforms.some((u) => u.name === name && floatsOf(u) === 1)) problems.push(`@param ${name}: needs "uniform float ${name};"`);
     params.push(name);
@@ -581,10 +597,20 @@ function checkShader(dir) {
   }
 
   if (!uniforms.some((u) => u.name === 'content' && u.type === 'shader' && !u.array)) problems.push('needs "uniform shader content;", the surface it draws over');
+  if (image && !uniforms.some((u) => u.name === image.name)) problems.push(`@image ${image.name}: needs "uniform shader ${image.name};", the photo`);
+  if (image && !uniforms.some((u) => u.name === image.size)) problems.push(`@image ${image.name}: needs "uniform float2 ${image.size};", its size`);
   for (const u of uniforms) {
     if (u.name === 'content' || params.includes(u.name)) continue;
     const floats = floatsOf(u);
-    if (u.type === 'shader') problems.push(`uniform ${u.name}: the only shader input is content`);
+    if (image && u.name === image.name) {
+      if (u.type !== 'shader' || u.array) problems.push(`uniform ${u.name}: the photo of @image ${u.name}, so a shader, not ${u.type}${u.array ? '[]' : ''}`);
+      continue;
+    }
+    if (image && u.name === image.size) {
+      if (floats !== 2) problems.push(`uniform ${u.name}: the photo's size, so 2 numbers, not ${u.type}${u.array ? '[]' : ''}`);
+      continue;
+    }
+    if (u.type === 'shader') problems.push(`uniform ${u.name}: the only shader inputs are content and a photo's ("// @image ${u.name} Photo")`);
     else if (UNIFORMS[u.name] && floats !== UNIFORMS[u.name]) problems.push(`uniform ${u.name}: must hold ${UNIFORMS[u.name]} number(s), not ${u.type}${u.array ? '[]' : ''}`);
     else if (!UNIFORMS[u.name]) problems.push(`uniform ${u.name}: Kolahal doesn't set it, so it stays 0: make it a const, or a @param`);
     if (u.color && floats < 3) problems.push(`uniform ${u.name}: layout(color) needs three or four numbers`);
