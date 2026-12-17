@@ -437,10 +437,12 @@ function check(dir) {
 const SHADER_NAME = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 const SHADER_WORDS = ['ls', 'use', 'on', 'off', 'set', 'reset', 'follow', 'values', 'play', 'words', 'get', 'check', 'reload', 'save', 'edit', 'rm', 'delete'];
 const SHADER_BUNDLED = [
-  'crt', 'lcd', 'eink', 'paper', 'riso', 'graph', 'foil', 'lamp', 'dusk', 'frost',
-  'mountains', 'pond', 'dunes', 'rain', 'snowfall', 'grove-snow', 'grove-autumn', 'aurora', 'night', 'fireflies',
-  'contour', 'ink', 'aura', 'day-ring', 'lanterns', 'kintsugi', 'record', 'candle', 'hourglass', 'windows',
-  'seismograph', 'hearts', 'pulse',
+  'crt', 'lcd', 'eink', 'paper', 'riso', 'graph', 'foil', 'lamp', 'dusk', 'frost', 'mountains', 'pond',
+  'dunes', 'blossom', 'rain', 'snowfall', 'flurries', 'leaf-fall', 'cherry-fall', 'aurora', 'night',
+  'fireflies', 'meadow', 'woods', 'trails', 'starry', 'mandala', 'contour', 'ink', 'aura', 'day-ring',
+  'lanterns', 'kintsugi', 'record', 'candle', 'hourglass', 'windows', 'seismograph', 'hearts',
+  'hearts-fountain', 'hearts-falling', 'hearts-stream', 'hearts-poppers', 'hearts-fireworks', 'hearts-bounce',
+  'pulse', 'comet', 'breath', 'scan-line', 'spill', 'trace', 'northern-lights', 'photo-frame',
 ];
 const SHADERS_SINCE = '0.5.17';
 // As Kolahal's ShaderMeta: how many numbers each type holds, and the uniforms Kolahal sets, with theirs.
