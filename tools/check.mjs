@@ -454,7 +454,10 @@ const UNIFORMS = {
 };
 const SHADER_REQUIRED = [['name', 'title'], ['description', 'desc'], ['author'], ['version'], ['license'], ['requires']];
 // As Kolahal's ShaderParam: `// @param amount 0.0..2.0 = 1.0 Title [@follow value]` or `shape a|b = a Title`.
-const PARAMS_MAX = 8;
+const PARAMS_MAX = 24;
+// Kolahal before 1.3.0 takes up to 8 and refuses a shader with more: one with more needs @requires 1.3.0.
+const PARAMS_OLD_MAX = 8;
+const PARAMS_SINCE = '1.3.0';
 const PARAM_LINE = /^([A-Za-z_]\w{0,39})\s+(\S+)\s*=\s*(\S+)\s*(.*)$/;
 const PARAM_FOLLOW = /(?:^|\s+)@follow\s+(\S.*?)\s*$/;
 const PARAM_RANGE = /^(-?\d+(?:\.\d+)?)\.\.(-?\d+(?:\.\d+)?)$/;
@@ -557,6 +560,9 @@ function checkShader(dir) {
   const paramLines = code.split('\n').map((line) => /^\s*\/\/\s*@([A-Za-z]+)\b[ \t]*(.*)$/.exec(line))
     .filter((m) => m && m[1].toLowerCase() === 'param').map((m) => m[2].trim());
   if (paramLines.length > PARAMS_MAX) problems.push(`${paramLines.length} parameters: at most ${PARAMS_MAX}`);
+  if (paramLines.length > PARAMS_OLD_MAX && requires && VERSION.test(requires) && older(requires, PARAMS_SINCE)) {
+    problems.push(`${paramLines.length} parameters, so it needs "@requires ${PARAMS_SINCE}" or newer: Kolahal before ${PARAMS_SINCE} takes up to ${PARAMS_OLD_MAX}`);
+  }
   const params = [];
   for (const line of paramLines) {
     const problem = paramProblem(line);
