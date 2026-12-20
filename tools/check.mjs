@@ -14,7 +14,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSyn
 import { join } from 'node:path';
 
 // As Kolahal's ScriptMeta: what `@uses` and `@on` may name.
-const USES = ['notifications', 'clipboard', 'apps', 'commands', 'dnd', 'work', 'todos', 'notes', 'reminders', 'calendar', 'feeds', 'usage', 'tty', 'effects'];
+const USES = ['notifications', 'clipboard', 'apps', 'commands', 'dnd', 'work', 'todos', 'notes', 'reminders', 'calendar', 'feeds', 'usage', 'tty', 'effects', 'termux'];
 const EVENTS = ['unlock', 'charger', 'unplug', 'wifi', 'offline', 'notification', 'boot', 'headset'];
 // As Kolahal's ScriptCheck: every `@` line a script's header may have. Any other is a typo (`@evrey`).
 const DIRECTIVES = ['command', 'desc', 'usage', 'on', 'uses', 'secret', 'option', 'title', 'author', 'version', 'tags', 'every', 'at', 'notify', 'requires', 'widget', 'page', 'gives', 'icon', 'connects', 'service', 'terms', 'content'];
@@ -58,6 +58,7 @@ const NEEDS = [
   [/(?<![.\w])usage\s*\.\s*(today|days|data|summary|unused)\b/, 'usage', 'usage.today(), .days(), .data(), .summary() or .unused()'],
   [/(?<![.\w])tty\s*\.\s*screen\b/, 'tty', 'tty.screen()'],
   [/(?<![.\w])shader\s*\.\s*play\b/, 'effects', 'shader.play()'],
+  [/(?<![.\w])termux\s*\.\s*run\b/, 'termux', 'termux.run()'],
 ];
 const REQUIRED = ['title', 'desc', 'author', 'version'];
 // As Kolahal's ScriptMeta.secrets: `@secret NAME site[,site] description`.
@@ -89,6 +90,8 @@ const OPTIONS_SINCE = '0.4.7';
 const SCREEN_SINCE = '0.5.17';
 // A full screen of its own (`@uses tty`, tty.screen), called screen before 0.5.29, which no longer knows that name.
 const TTY_SINCE = '0.5.29';
+// @uses termux and termux.run came in Kolahal 1.9.0.
+const TERMUX_SINCE = '1.9.0';
 // web.open: an older Kolahal has no `web`, and stops the script with an error.
 const WEB_OPEN_SINCE = '0.5.20';
 // page.show: a plugin's page of cards and buttons (`@page`); page.log, the same page in the log; and the time
@@ -284,6 +287,9 @@ function check(dir) {
   if (/(?<![.\w])shader\s*\.\s*give\b/.test(body) && !gives.length) problems.push('calls shader.give() but has no @gives line');
   if (screen && !(requires && VERSION.test(requires) && !older(requires, TTY_SINCE))) {
     problems.push(`uses tty, so it needs "@requires ${TTY_SINCE}" or newer`);
+  }
+  if (uses.includes('termux') && !(requires && VERSION.test(requires) && !older(requires, TERMUX_SINCE))) {
+    problems.push(`uses termux, so it needs "@requires ${TERMUX_SINCE}" or newer`);
   }
   if ((uses.includes('effects') || has(code, 'gives')) && !(requires && VERSION.test(requires) && !older(requires, SCREEN_SINCE))) {
     problems.push(`uses effects or @gives, so it needs "@requires ${SCREEN_SINCE}" or newer`);
