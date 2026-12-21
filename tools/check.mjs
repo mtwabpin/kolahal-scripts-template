@@ -98,6 +98,8 @@ const WEB_OPEN_SINCE = '0.5.20';
 // words fmt.clock, fmt.day, fmt.ago and fmt.duration. An older Kolahal has none of them, and stops the script with
 // an error.
 const PAGE_SINCE = '0.5.38';
+// A button under a log line with style link: an older Kolahal stops at that line with "no field 'style'".
+const LINK_BUTTON_SINCE = '1.10.0';
 // As Kolahal's ScriptMeta.isScreen and ScriptCheck.SCREEN_REFUSES: a script with a screen of its own runs
 // only when you start it, so these lines would count for nothing in it.
 const SCREEN_REFUSES = ['every', 'at', 'on', 'widget'];
@@ -366,6 +368,9 @@ function check(dir) {
   }
   if (/(?<![.\w])page\s*\.\s*show\b/.test(body) && !(requires && VERSION.test(requires) && !older(requires, PAGE_SINCE))) {
     problems.push(`calls page.show(), so it needs "@requires ${PAGE_SINCE}" or newer`);
+  }
+  if (/(?<![.\w$])["']?style["']?\s*[:=]\s*["'`]link["'`]/.test(body) && !(requires && VERSION.test(requires) && !older(requires, LINK_BUTTON_SINCE))) {
+    problems.push(`has a link button, so it needs "@requires ${LINK_BUTTON_SINCE}" or newer`);
   }
   if (/(?<![.\w])page\s*\.\s*log\b/.test(body) && !(requires && VERSION.test(requires) && !older(requires, PAGE_SINCE))) {
     problems.push(`calls page.log(), so it needs "@requires ${PAGE_SINCE}" or newer`);
