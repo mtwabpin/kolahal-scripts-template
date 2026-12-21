@@ -78,7 +78,10 @@ that isn't released yet can wait there, checked by that branch's own `tools/chec
 
 ## Keeping the checker current
 
-`tools/check.mjs`, `tools/site.mjs` and `.github/workflows/scripts.yml` are copies of kolahal-scripts'
-own. When a new Kolahal adds a directive or an access item, take the newer `tools/check.mjs` from
+`tools/check.mjs`, the rules it checks by (`tools/rules.mjs`), the API's names it checks calls against
+(`tools/api-names.json`) and `tools/site.mjs` are copies of kolahal-scripts' own, the files that check its
+plugins and Kolahal's website's Script check. The workflow is too, with one step more: `tools/current.sh`
+compares those three files with kolahal-scripts' and writes a warning when they differ. When it does, or a
+new Kolahal adds a directive or an access item, take the newer files from the `tools/` folder of
 [kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts): from `main` for the Kolahal that is
 released, or from the branch of the version it is for, such as `0.5.17`.

@@ -39,6 +39,9 @@ jobs:
       # luac checks Lua syntax; JavaScript is checked by Node itself.
       - run: sudo apt-get update -q && sudo apt-get install -y -q lua5.4
 
+      - name: Compare the check with kolahal-scripts'
+        run: bash tools/current.sh
+
       - name: Check every plugin
         run: node tools/check.mjs
 
@@ -77,6 +80,9 @@ jobs:
           node-version: 24
 
       - run: sudo apt-get update -q && sudo apt-get install -y -q lua5.4
+
+      - name: Compare the check with kolahal-scripts'
+        run: bash tools/current.sh
 
       - id: pages
         uses: actions/configure-pages@v5
