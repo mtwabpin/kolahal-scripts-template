@@ -21,12 +21,14 @@
 
 // ---- what Kolahal reads -------------------------------------------------------------------------------
 
+/** What may stand before a header line's comment mark, on its line. As `^\s*`, which would read blank lines over and over. */
+const LINE_START = '^[^\\S\\n\\r\\u2028\\u2029]*';
 // As Kolahal's ScriptMeta.USES: what `@uses` may name.
 export const USES = ['notifications', 'clipboard', 'apps', 'commands', 'dnd', 'work', 'todos', 'notes', 'reminders', 'calendar', 'feeds', 'usage', 'tty', 'effects', 'termux', 'backup', 'schedule', 'files', 'wallpaper', 'add'];
 // As Kolahal's ScriptMeta.EVENTS: what `@on` may name.
-export const EVENTS = ['unlock', 'charger', 'unplug', 'wifi', 'offline', 'notification', 'boot', 'headset'];
+export const EVENTS = ['unlock', 'charger', 'unplug', 'wifi', 'offline', 'vpn', 'notification', 'boot', 'headset'];
 // As Kolahal's ScriptCheck.DIRECTIVES: every `@` line a script's header may have, in its order.
-export const DIRECTIVES = ['command', 'desc', 'usage', 'on', 'uses', 'secret', 'option', 'title', 'author', 'version', 'tags', 'every', 'at', 'notify', 'requires', 'widget', 'page', 'share', 'gives', 'icon', 'connects', 'service', 'terms', 'content'];
+export const DIRECTIVES = ['command', 'desc', 'usage', 'on', 'uses', 'secret', 'option', 'title', 'author', 'version', 'tags', 'every', 'at', 'notify', 'requires', 'widget', 'page', 'shaders', 'web', 'share', 'gives', 'icon', 'connects', 'service', 'terms', 'content'];
 // As Kolahal's ScriptCheck.SCREEN_REFUSES: a script with a screen of its own runs only when you start it.
 export const SCREEN_REFUSES = ['every', 'at', 'on', 'widget', 'share'];
 // As Kolahal's ScriptMeta.SHARES: what an @share line may take from another app's share menu.
@@ -56,24 +58,32 @@ export const NEEDS = [
   ['wallpaper', /(?<![.\w])wallpaper\s*\.\s*set\b/],
   ['add', /(?<![.\w])(todos|notes|reminders)\s*\.\s*add\b/],
 ];
-// As Kolahal's ScriptAccess.label: what the access switches are called.
+// As Kolahal's ScriptAccess.label: what the access switches are called, and on its page `header`, a status line's, and
+// `notify`, for a script that posts notifications.
 export const ACCESS_LABELS = {
-  internet: 'Internet', notifications: 'Your notifications', apps: 'Your app list', clipboard: 'Clipboard',
+  internet: 'Internet', header: 'Pinned at the top', notify: 'Post notifications', notifications: 'Your notifications', apps: 'Your app list', clipboard: 'Clipboard',
   commands: 'Run commands', dnd: 'Do Not Disturb', work: 'Work profile', todos: 'Your to-dos', notes: 'Your notes',
   reminders: 'Your reminders', calendar: 'Your calendar', feeds: 'Your feeds', usage: 'Your app usage',
   tty: 'Full screen', effects: 'Effects', termux: 'Run commands in Termux', backup: 'Your full backup',
   schedule: 'Choose when it runs', files: 'A folder for its files', wallpaper: 'Change your wallpaper', add: 'Add todos, notes and reminders',
 };
-// As Kolahal's WidgetKind.forScripts, in its order, and WidgetSize.
+// As Kolahal's ScriptAccess.PRIVATE: what an access lets a script read about you, in its order. With the internet it can
+// send that away, and Kolahal warns of the two together ([privateWarning]).
+export const PRIVATE = {
+  notifications: 'notifications', clipboard: 'clipboard', apps: 'app list', work: 'work profile status', todos: 'to-dos',
+  notes: 'notes', reminders: 'reminders', calendar: 'calendar', feeds: 'feeds', usage: 'app usage', termux: 'Termux files',
+  backup: 'full backup', files: 'files in its folder',
+};
+// As Kolahal's WidgetKind.forWidgets, in its order, and WidgetSize. A page has the kind web too, which no widget has.
 export const WIDGET_KINDS = ['stat', 'text', 'list', 'progress', 'chart', 'countdown', 'buttons', 'toggles', 'clock', 'agenda', 'image', 'versus', 'sky',
-  'tiles', 'columns', 'table', 'code', 'terminal', 'choice', 'counter', 'share', 'trip', 'deck'];
+  'tiles', 'columns', 'table', 'code', 'terminal', 'choice', 'counter', 'share', 'trip', 'deck', 'shader'];
 export const WIDGET_SIZES = ['1x1', '2x1', '2x2', '4x1', '4x2', '4x4'];
 // As Kolahal's WidgetKind.size: the size a kind gets when its `@widget` line names none.
 export const WIDGET_SIZE_OF = {
   stat: '2x1', text: '2x2', list: '4x2', progress: '2x1', chart: '2x2', countdown: '2x1', buttons: '4x1',
   toggles: '4x1', clock: '2x1', agenda: '4x2', image: '2x2', versus: '4x1', sky: '2x2',
   tiles: '4x2', columns: '4x2', table: '4x2', code: '2x2', terminal: '4x2', choice: '4x1', counter: '2x2', share: '4x2', trip: '4x2',
-  deck: '4x1',
+  deck: '4x1', shader: '4x4',
 };
 // As Kolahal's WidgetKind.sizes: the sizes each kind is made for. Kolahal takes any of WIDGET_SIZES on the
 // line, so another one is a warning, not an error.
@@ -101,10 +111,18 @@ export const WIDGET_SIZES_OF = {
   share: ['2x2', '4x1', '4x2', '4x4'],
   trip: ['2x2', '4x1', '4x2'],
   deck: ['2x2', '4x1', '4x2'],
+  shader: ['2x2', '4x2', '4x4'],
 };
 // As Kolahal's ShaderValues: a value's name on a `@gives` line, and how many a script may give.
 const GIVES_NAME = /^[a-z][a-z0-9_-]{0,19}$/;
 const GIVES_MAX = 8;
+// As Kolahal's PluginPack: the shaders a plugin brings, in its folder's shaders/ and named on its `@shaders` line, and its
+// web files, in web/ and on its `@web` line. At most so many, and so many bytes together; a file alone has MAX_BYTES.
+const PACK_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const WEB_NAME = /^[a-z0-9][a-z0-9-]{0,39}\.(html|css|js|svg)$/;
+export const PACK_MAX = 8;
+export const WEB_MAX = 12;
+export const PACK_BYTES = 256 * 1024;
 // As Kolahal's WidgetIcons.isName, in shape only: an icon's name is lower-case letters, digits and _, perhaps with
 // .fill, at most 48 characters with it (MaterialSymbols.MAX_NAME). Whether the font has the name isn't checked:
 // its 4,000 names stay in the app, so `@icon sunn` passes here and Kolahal's editor points it out.
@@ -128,7 +146,7 @@ export const RESERVED = [
   'rename', 'restart', 'ring', 'rotate', 'rss', 'scramble', 'screen-timeout', 'screentime', 'script', 'scripts',
   'search', 'set', 'settings', 'setup', 'shade', 'shader', 'shaders', 'shortcuts', 'skill.md', 'sl', 'sms', 'source',
   'status', 'stopwatch', 'storage', 'store', 'system', 'text', 'theme', 'time', 'timer', 'todo', 'toggles', 'top',
-  'torch', 'tour', 'tty', 'unalias', 'unfav', 'unhide', 'uninstall', 'unlocks', 'unpin', 'update', 'updates', 'url',
+  'torch', 'tour', 'tts', 'tty', 'unalias', 'unfav', 'unhide', 'uninstall', 'unlocks', 'unpin', 'update', 'updates', 'url',
   'usage', 'vol', 'volume', 'wallpaper', 'web', 'widget', 'widgets', 'wifi', 'wiki', 'work', 'youtube', 'yt',
 ];
 const VERSION = /^\d+(\.\d+){0,2}$/;
@@ -138,11 +156,17 @@ const REQUIRED = ['title', 'desc', 'author', 'version'];
 // As Kolahal's ScriptMeta.secrets: `@secret NAME site[,site] description`.
 const SECRET_NAME = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
 const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
-// As Kolahal's ScriptMeta.usesInternet: a script that names one of these may reach the internet. launcher.run
-// may search a site, and a command that termux.run runs may reach any website (Kolahal 1.10.1 counts it).
-// `event.url` is the link that was shared with it: reading it sends nothing.
-const INTERNET = /\b(http|rss|image|web)\b|(?<!\bevent\??\.)\burl\b|\b(launcher|termux)\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*(launcher|termux)\b/;
-const SHARE_LINE = /^\s*(--|\/\/)\s*@share\b(.*)$/gm;
+// As Kolahal's ScriptMeta.usesInternet, makesRequests, setsStatus and postsNotifications, looked for in [namesIn]: a
+// script that names one of these may reach the internet. A link of fmt.link is one, but the word `link` alone is
+// not. launcher.run may search a site, and a command that
+// termux.run runs may reach any website (Kolahal 1.10.1 counts it). `event.url` is the link that was shared with
+// it: reading it sends nothing.
+export const INTERNET = /\b(http|rss|image|web)\b|(?<!\bevent\??\.)\burl\b|\b(launcher|termux)\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*(launcher|termux)\b|["'`\[](launcher|termux)["'`\]]|\bfmt["'`\]\s]*((\?\.|\.)\s*link\b|(\?\.\s*)?\[\s*(["'`]|\[=*\[)\s*link\b)|\{[^{}]{0,200}\blink\b[^{}]{0,200}\}\s*=\s*fmt\b/;
+export const REQUESTS = /\b(http|rss|image)\b/;
+export const STATUS = /(?<![.:\w])(?:status\b(?!\s*(?::|=(?!=)))|(?<![{,]\s{0,60})status\s*:)/;
+export const NOTIFY = /(?<![.:\w@])notify\b/;
+export const PAGE_CALL = /(?<![.:\w])page\.show\b/;
+const SHARE_LINE = new RegExp(`${LINE_START}(--|//)\\s*@share\\b(.*)$`, 'gm');
 // As Kolahal's ScriptMeta.connects (0.5.36): `@connects api.example.com *.example.com`, or `*` alone for any
 // address. A host has no scheme, path or port.
 const CONNECTS_HOST = new RegExp(`^(\\*\\.)?${HOST.source.slice(1, -1)}$`);
@@ -203,13 +227,17 @@ const SINCE = {
   zip: '1.13.0', // backup.zip, backup.files, files.zip
   base64: '1.13.0', // http.base64
   requestFiles: '1.13.0', // http.request's save and file: an older Kolahal leaves them out
+  pack: '1.15.0', // @shaders, @web, shader.redraw, shader.picture, and a card of kind shader or web
+  mono: '1.15.0', // fmt.mono
+  vpn: '1.15.0', // device.vpn, @on vpn
+  pager: '1.15.0', // a page's pager
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
   widgetKinds: '1.12.0', // the widget kinds of KINDS_NEW, and a countdown's since
 };
 // Widgets of Kolahal 0.5.17: the versus and sky kinds, a progress widget's gauge, rings and stages, and a
 // stat's scene, each found in the code with its kind or field. A stat's `points` and a ring's `unit` and
 // `moving` are 0.5.17's too, but their names are also older fields' (a chart's points), so they aren't looked for.
-const NOT_DECLARED = '(?<!\\b(?:local|const|let|var)\\s+)(?<![.\\w$])["\']?';
+const NOT_DECLARED = '(?<!\\b(?:local|const|let|var)\\s{1,60})(?<![.\\w$])["\']?';
 const WIDGETS_NEW = [
   [new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*versus\\s*["'\`]`, 'i'), 'a versus widget'],
   [new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*sky\\s*["'\`]`, 'i'), 'a sky widget'],
@@ -220,7 +248,7 @@ const WIDGETS_NEW = [
 // The widget kinds of Kolahal 1.12.0. An older one refuses their names. A table was a card of
 // a plugin's page before, and still is one there, so only an `@widget` line that names it needs the newer Kolahal.
 const KINDS_NEW = ['tiles', 'columns', 'table', 'code', 'terminal', 'choice', 'counter', 'share', 'trip', 'deck'];
-const KINDS_OLD = WIDGET_KINDS.filter((k) => !KINDS_NEW.includes(k));
+const KINDS_OLD = WIDGET_KINDS.filter((k) => !KINDS_NEW.includes(k) && k !== 'shader');
 // The same kinds named in the code, on a widget or a page's card. A form's field can be of kind "choice" too
 // (Kolahal 0.5.33), so that one counts only on the `@widget` line, as a table does.
 const KIND_NAMED = new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*(${KINDS_NEW.filter((k) => !['table', 'choice'].includes(k)).join('|')})\\s*["'\`]`, 'gi');
@@ -232,22 +260,21 @@ const COUNTS_UP = new RegExp(`${NOT_DECLARED}since["']?\\s*[:=](?!=)`);
 const TABLE_NAMED = new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*table\\s*["'\`]`, 'gi');
 const TABLE_MARK = new RegExp(`${NOT_DECLARED}mark["']?\\s*[:=](?!=)`);
 const TABLE_STRONG = new RegExp(`${NOT_DECLARED}strong["']?\\s*[:=](?!=)`);
-/** The fields of the object around offset [at] of [text]: what is between its braces, without the strings and the objects in it. */
+/** The fields of the object around offset [at] of [text] ([fieldsOf]'s): what is between its braces, without the strings and the objects in it. */
 function fieldsAround(text, at) {
-  const bare = text.replace(/"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g, (s) => ' '.repeat(s.length));
   let from = at;
-  for (let depth = 0; from > 0; from--) {
-    const c = bare[from - 1];
+  for (let depth = 0; from > 0 && at - from < CALL_MAX; from--) {
+    const c = text[from - 1];
     if (c === '}') depth++;
     else if (c === '{' && depth-- === 0) break;
   }
   let out = '';
-  for (let i = from, depth = 0; i < bare.length; i++) {
-    if (bare[i] === '{') depth++;
-    else if (bare[i] === '}' && depth-- === 0) break;
-    else if (depth === 0) out += bare[i];
+  for (let i = from, depth = 0; i < text.length && i - from < CALL_MAX; i++) {
+    if (text[i] === '{') depth++;
+    else if (text[i] === '}' && depth-- === 0) break;
+    else if (depth === 0) out += text[i];
   }
-  return out;
+  return out.replace(/"[^"\n]*"|'[^'\n]*'/g, (s) => ' '.repeat(s.length));
 }
 // Widgets of Kolahal 0.5.22: a footer on every kind, a badge on every kind but buttons and toggles (a versus
 // card had one before), a stat's target, a progress widget's details and a versus side's detail, each found in
@@ -291,6 +318,10 @@ const LIST_FIELDS_NEW = [
 // Kolahal has no `page`, so the run stops with an error, and it refuses the tap: "page must be 'log'".
 const PAGE_SHOW = /(?<![.\w])page\s*\.\s*show\b/;
 const TAP_PAGE = new RegExp(`${NOT_DECLARED}page["']?\\s*[:=]\\s*["'\`]\\s*plugin\\s*["'\`]`);
+// A page's pager, Kolahal 1.15.0: how its previous and next show. An older Kolahal refuses the page: "no field
+// 'pager'". Kolahal takes the word in any case, with spaces around it. `p.pager = …` counts too.
+const PAGE_PAGER = /(?<!\b(?:local|const|let|var)\s{1,60})(?<![\w$])["']?pager["']?\s*[:=](?!=)(?:\s*["'`]([^"'`\n]*)["'`])?/g;
+const PAGERS = ['arrows', 'names'];
 // Kolahal 0.5.38 too: page.log, and the time words fmt.clock, fmt.day, fmt.ago and fmt.duration. An older Kolahal
 // has none of them, so the run stops with an error, in a plugin without a page too.
 const PAGE_LOG = /(?<![.\w])page\s*\.\s*log\b/;
@@ -381,6 +412,293 @@ const STILL_MAX = 120;
 const IMAGE_LINE = /^([A-Za-z_]\w*)(?:\s+(.*))?$/;
 const IMAGE_REQUIRED = /(?:^|\s)required$/i;
 const IMAGE_SINCE = '1.4.0';
+// As Kolahal's ShaderMeta: `// @data electrons 8`, numbers a plugin gives a shader, read as `uniform float electrons[8];`.
+const DATA_LINE = /^([A-Za-z_]\w{0,39})\s+(\d{1,4})$/;
+const DATA_MAX = 4;
+const DATA_NUMBERS_MAX = 64;
+
+// ---- code, comments and strings -------------------------------------------------------------------------
+
+// As Kolahal's CodeText, part for part: a plugin's code told from its comments and strings, as Lua 5.4 and QuickJS
+// read it. Change the two together: Kolahal's tests run both over one file of cases.
+
+/** The spaces of Kotlin's isWhitespace: a byte order mark isn't one. */
+const isSpace = (c) => /[\s\x1c-\x1f]/.test(c) && c !== '\uFEFF';
+/** JavaScript's line ends: more than Lua's. */
+const endsLine = (c) => c === '\n' || c === '\r' || c === '\u2028' || c === '\u2029';
+const isWordChar = (c) => c !== undefined && (/[\p{L}\p{Nd}_$]/u.test(c) || (c >= '\x80' && !isSpace(c) && c !== '\uFEFF'));
+/** The words that a `( … )` and then a statement follow: a `/` there starts a regular expression. */
+const HEADS = new Set(['if', 'while', 'for', 'with']);
+/** The words that a value follows: a `/` there starts a regular expression. */
+const BEFORE_VALUE = new Set(['return', 'typeof', 'case', 'in', 'delete', 'void', 'throw', 'new', 'do', 'else', 'instanceof']);
+/** Words that are a name in one place and part of the language in another, or that no `/` follows. */
+const EITHER = new Set([...HEADS, 'await', 'yield', 'of', 'let', 'break', 'continue', 'debugger', 'default', 'extends', 'class',
+  'function', 'import', 'export', 'enum', 'var', 'const', 'switch', 'catch', 'finally', 'try']);
+
+/**
+ * The language of a plugin's text by the comment it starts with, or null: what decides how it is read ([namesIn]).
+ * [languageOf] guesses more, for the page's own choice of a language.
+ */
+export function commentLang(code) {
+  let i = 0;
+  while (i < code.length && isSpace(code[i])) i++;
+  return code.startsWith('--', i) ? 'lua' : code.startsWith('//', i) || code.startsWith('/*', i) ? 'js' : null;
+}
+
+/**
+ * Calls [found] with each part of [code] that isn't code, in order: "comment", "string" or "regex", its start and its
+ * end. Code is never taken for one: where it isn't sure, it stops, and all that follows counts as code. With [guess]
+ * it goes on instead: a quoted string that no quote closes ends with its line, anything else runs to the end.
+ */
+export function scanCode(code, lang, guess, found) {
+  if (lang === 'lua') scanLua(code, guess, found); else scanJs(code, guess, found);
+}
+
+function scanLua(code, guess, found) {
+  const n = code.length;
+  // The level of the long bracket at [at] (`[[` is 0, `[==[` is 2), or -1 when there is none.
+  const level = (at) => {
+    if (code[at] !== '[') return -1;
+    let k = at + 1;
+    while (code[k] === '=') k++;
+    return code[k] === '[' ? k - at - 1 : -1;
+  };
+  const longEnd = (at, l) => { const k = code.indexOf(`]${'='.repeat(l)}]`, at + l + 2); return k < 0 ? -1 : k + l + 2; };
+  const lineEnd = (at) => { let k = at; while (k < n && code[k] !== '\n' && code[k] !== '\r') k++; return k; };
+  // `\z` skips the spaces and line breaks after it, and a line break of two characters is one, in either order.
+  const quotedEnd = (start) => {
+    for (let k = start + 1; k < n;) {
+      const c = code[k];
+      if (c === code[start]) return k + 1;
+      if (c === '\n' || c === '\r') return -1;
+      if (c !== '\\') { k++; continue; }
+      const next = code[k + 1];
+      k += 2;
+      if (next === 'z') while (k < n && (code[k] === ' ' || (code[k] >= '\t' && code[k] <= '\r'))) k++;
+      else if ((next === '\n' || next === '\r') && code[k] !== next && (code[k] === '\n' || code[k] === '\r')) k++;
+    }
+    return -1;
+  };
+  for (let i = 0; i < n;) {
+    const c = code[i];
+    const comment = c === '-' && code[i + 1] === '-';
+    const quote = c === '"' || c === "'";
+    const l = comment ? level(i + 2) : quote ? -1 : level(i);
+    if (!comment && !quote && l < 0) { i++; continue; }
+    let end = l >= 0 ? longEnd(comment ? i + 2 : i, l) : comment ? lineEnd(i) : quotedEnd(i);
+    if (end < 0) {
+      if (!guess) return;
+      end = quote ? lineEnd(i) : n;
+    }
+    found(comment ? 'comment' : 'string', i, end);
+    i = end;
+  }
+}
+
+function scanJs(code, guess, found) {
+  if (code.startsWith('#!') && !guess) return;
+  const n = code.length;
+  let i = 0;
+  // What a `/` is after the last token: "divides", "regex", or one of the two ("unsure").
+  let slash = 'regex';
+  let freshLine = true; // a line break came since the last token, or nothing did
+  let afterDot = false; // a word after it is a property: x.return / 2
+  let head = false; // the last token is a head's word (HEADS)
+  let noRegexTo = 0; // with guess: a regular expression that didn't end was before here, on this line
+  const open = []; // ( [ {, i for the ( of a head, $ for a template's ${
+  const take = (part, end) => { found(part, i, end); i = end; };
+  const token = (s, dot = false, isHead = false) => { slash = s; afterDot = dot; head = isHead; freshLine = false; };
+  // A template's text, from its first quote or from the } that ends a ${, to its last quote or the next ${.
+  const template = () => {
+    for (let k = i + 1; k < n;) {
+      if (code[k] === '\\') k += 2;
+      else if (code[k] === '`') { take('string', k + 1); token('divides'); return true; }
+      else if (code[k] === '$' && code[k + 1] === '{') { take('string', k + 2); open.push('$'); token('regex'); return true; }
+      else k++;
+    }
+    if (guess) take('string', n);
+    return guess;
+  };
+  // Where the regular expression at i ends, with its flags, or -1 when it doesn't on its line. A / in [ … ] doesn't end it.
+  const regexEnd = () => {
+    let set = false;
+    for (let k = i + 1; k < n && !endsLine(code[k]); k++) {
+      const c = code[k];
+      if (c === '\\') { if (++k >= n || endsLine(code[k])) return -1; }
+      else if (c === '[') set = true;
+      else if (c === ']') set = false;
+      else if (c === '/' && !set) { k++; while (isWordChar(code[k])) k++; return k; }
+    }
+    return -1;
+  };
+  const digit = (c) => c >= '0' && c <= '9';
+  // A number, with the dot that belongs to it: the first after decimal digits. Any other makes a property of the word
+  // after it, as in 0x1.return / 2. False where the scan stops: at the dot of 017., which may be either.
+  const number = () => {
+    const start = i;
+    while (isWordChar(code[i])) i++;
+    const digits = code.slice(start, i);
+    const decimal = digits.length === 1 || !/^0[^eE]/.test(digits);
+    if (!afterDot && /^[\d_]+$/.test(digits) && code[i] === '.') {
+      if (!decimal && !guess) return false;
+      i++;
+      while (isWordChar(code[i])) i++;
+    }
+    // 1e-3: the exponent's digits are the number's too.
+    if (decimal && /[eE]/.test(code[i - 1]) && (code[i] === '+' || code[i] === '-')) {
+      i++;
+      while (isWordChar(code[i])) i++;
+    }
+    token('divides');
+    return true;
+  };
+  while (i < n) {
+    const c = code[i];
+    const next = code[i + 1];
+    if (endsLine(c)) { freshLine = true; i++; }
+    else if (isSpace(c) || c === '\uFEFF') i++;
+    else if (c === '/' && next === '/') { let e = i; while (e < n && !endsLine(code[e])) e++; take('comment', e); }
+    else if (c === '/' && next === '*') {
+      const k = code.indexOf('*/', i + 2);
+      if (k < 0 && !guess) return;
+      const end = k < 0 ? n : k + 2;
+      if (/[\n\r\u2028\u2029]/.test(code.slice(i, end))) freshLine = true;
+      take('comment', end);
+    } else if (c === '"' || c === "'") {
+      let k = i + 1;
+      while (k < n && code[k] !== c && code[k] !== '\n' && code[k] !== '\r') k += code[k] !== '\\' ? 1 : code.startsWith('\r\n', k + 1) ? 3 : 2;
+      const closed = k < n && code[k] === c;
+      if (!closed && !guess) return;
+      take('string', closed ? k + 1 : Math.min(k, n));
+      token('divides');
+    } else if (c === '`') { if (!template()) return; }
+    else if (c === '/') {
+      if (slash === 'unsure' && !guess) return;
+      const end = slash === 'regex' && i >= noRegexTo ? regexEnd() : -1;
+      if (slash === 'regex' && end < 0) {
+        if (!guess) return;
+        if (i >= noRegexTo) { noRegexTo = i; while (noRegexTo < n && !endsLine(code[noRegexTo])) noRegexTo++; }
+      }
+      if (end >= 0) { take('regex', end); token('divides'); } else { i++; token('regex'); }
+    } else if (digit(c)) { if (!number()) return; }
+    else if (isWordChar(c) || c === '#') {
+      const start = i++;
+      while (isWordChar(code[i])) i++;
+      const word = afterDot ? '' : code.slice(start, i);
+      // `for await ( … )` is a head too.
+      token(BEFORE_VALUE.has(word) ? 'regex' : EITHER.has(word) ? 'unsure' : 'divides', false, HEADS.has(word) || (word === 'await' && head));
+    } else {
+      if (c === '(' || c === '[' || c === '{') { open.push(c === '(' && head ? 'i' : c); token('regex'); }
+      else if (c === ')' || c === ']' || c === '}') {
+        const from = open.pop();
+        const matches = c === ')' ? from === '(' || from === 'i' : c === ']' ? from === '[' : from === '{' || from === '$';
+        if (!matches && !guess) return;
+        if (c === '}' && from === '$') { if (!template()) return; continue; }
+        token(from === 'i' ? 'regex' : c === '}' ? 'unsure' : 'divides');
+      } else if ((c === '+' || c === '-') && next === c) {
+        if (!guess && c === '-' && freshLine && code[i + 2] === '>') return;
+        // After a value on its line it belongs to the value: n++ / 2.
+        const after = slash === 'divides' && !freshLine;
+        i++;
+        token(after ? 'divides' : 'unsure');
+      } else if (c === '.' && next === '.') {
+        while (code[i + 1] === '.') i++;
+        token('regex');
+      } else if (c === '.') token('regex', true);
+      else if (c === '\\') {
+        if (!guess) return;
+        token('divides');
+      } else {
+        if (!guess && code.startsWith('<!--', i)) return;
+        token('regex');
+      }
+      i++;
+    }
+  }
+}
+
+/** A string of one word, in the quotes of either language. */
+const ONE_WORD = /^(?:(["'`])\w+\1|\[(=*)\[\s*\w+\]\2\])$/;
+const ONE_WORD_MAX = 60;
+/** A field's name in JSON, also where its quotes are escaped. */
+const JSON_KEY = /["'](\w{1,40})\\?["']\s*:/g;
+/**
+ * Whether code of these [names] can run text as code. Lua's sandbox has `load` alone, and a plugin's own
+ * `function load()` isn't it. QuickJS has `eval`, and `Function`, which each function's `constructor` is too.
+ */
+const runsText = (names, lang) => (lang === 'lua'
+  ? (/\bfunction\s+load\b/.test(names) ? /\.\s*load\b|["'[]load["'\]]/ : /\bload\b/)
+  : /\b(eval|Function)\b|\.\s*constructor\b|["'`]constructor["'`]|\bconstructor\s*:/).test(names);
+
+function namesOf(code, lang) {
+  const out = [];
+  const comments = [];
+  let from = 0;
+  scanCode(code, lang, false, (part, start, end) => {
+    out.push(code.slice(from, start), ' ');
+    from = end;
+    if (part === 'comment') comments.push([start, end]);
+    if (part !== 'string') return;
+    const text = code.slice(start, end);
+    if (text.length <= ONE_WORD_MAX && ONE_WORD.test(text)) out.push(text);
+    else if (text.includes(':')) for (const key of text.matchAll(JSON_KEY)) out.push(`{${key[1]}:`);
+    out.push(' ');
+  });
+  out.push(code.slice(from));
+  const names = out.join('');
+  if (!runsText(names, lang)) return names;
+  out.length = 0;
+  from = 0;
+  for (const [start, end] of comments) {
+    out.push(code.slice(from, start), ' ');
+    from = end;
+  }
+  return out.join('') + code.slice(from);
+}
+
+/**
+ * [code] without what is only prose, to search for the names it uses, as Kolahal's CodeText.names: its comments,
+ * regular expressions and strings are left out. Of a string this stays: all of it when it is one word
+ * (`_G["http"]`, `{ "url": link }`), the names of its fields when it holds JSON, and all of it when the code can run
+ * text (`load("return http")`). The code in a template's `${ … }` is code. When its language isn't known
+ * ([commentLang]), it is read as both, and what either leaves in stays.
+ */
+export function namesIn(code) {
+  const lang = commentLang(code);
+  return lang ? namesOf(code, lang) : ['lua', 'js'].map((l) => namesOf(code, l)).join('\n');
+}
+
+/** [code] with the characters of [from] to [to] as spaces, in [out], its characters. Line breaks stay. */
+const blank = (out, from, to) => { for (let k = from; k < to; k++) if (out[k] !== '\n') out[k] = ' '; };
+
+/**
+ * [code] with its comments, strings and regular expressions turned into spaces, for the editor's hints, as Kolahal's
+ * CodeText.codeOnly: a note about `http.get` is not a call, and neither is "kolahal-backup.json" or "notes.txt".
+ * Line breaks stay where they are, so every offset keeps its line.
+ */
+export function codeOnly(code, lang) {
+  const out = code.split('');
+  scanCode(code, lang, true, (_, start, end) => blank(out, start, end));
+  return out.join('');
+}
+
+/**
+ * [code] for the rules that look for a field and its value (`kind = "table"`) or a call and its first text: its
+ * comments and regular expressions are spaces, and of a string that isn't a single word or name only the marks at its
+ * ends stay. So a word in a log's text is no field. Every offset is kept.
+ */
+function fieldsOf(code, lang) {
+  const out = code.split('');
+  scanCode(code, lang, true, (part, start, end) => {
+    if (part !== 'string') return blank(out, start, end);
+    const text = code.slice(start, Math.min(end, start + 80));
+    if (/^(["'`])\s*[\w-]*\s*\1$/.test(text)) return;
+    const long = /^\[=*\[/.exec(text)?.[0].length;
+    const closes = code.startsWith('${', end - 2) ? 2 : 1;
+    blank(out, start + (long ?? 1), Math.max(start + 1, end - (long ?? closes)));
+  });
+  return out.join('');
+}
 
 // ---- helpers ------------------------------------------------------------------------------------------
 
@@ -427,7 +745,7 @@ const usesNames = (rest) => rest.split(/[, \t]/).map((s) => s.trim().toLowerCase
 
 /** The text after the first `@<name>` line, trimmed, or null when there is none or it is empty (ScriptMeta.value). */
 export function value(code, name) {
-  const m = code.match(new RegExp(`^\\s*(--|//)\\s*@${name}\\b[ \\t]*(.*)$`, 'm'));
+  const m = code.match(new RegExp(`${LINE_START}(--|//)\\s*@${name}\\b[ \\t]*(.*)$`, 'm'));
   return m && m[2].trim() ? m[2].trim() : null;
 }
 /** The text after every `@<name>` line, with the line of each. */
@@ -439,11 +757,25 @@ function every(code, name) {
   });
   return out;
 }
-const has = (code, name) => new RegExp(`^\\s*(--|//)\\s*@${name}\\b`, 'm').test(code);
+const has = (code, name) => new RegExp(`${LINE_START}(--|//)\\s*@${name}\\b`, 'm').test(code);
 /** The line of the first `@<name>` line, or 1. */
 const lineOf = (code, name) => every(code, name)[0]?.line ?? 1;
+/** The line breaks before each place: where each line of the last text asked about starts. */
+let lineStarts = { text: null, at: [0] };
 /** The line that [offset] of [text] is on. */
-const lineAt = (text, offset) => text.slice(0, offset).split('\n').length;
+function lineAt(text, offset) {
+  if (lineStarts.text !== text) {
+    const at = [0];
+    for (let k = text.indexOf('\n'); k >= 0; k = text.indexOf('\n', k + 1)) at.push(k + 1);
+    lineStarts = { text, at };
+  }
+  let [low, high] = [0, lineStarts.at.length];
+  while (high - low > 1) {
+    const mid = (low + high) >> 1;
+    if (lineStarts.at[mid] <= offset) low = mid; else high = mid;
+  }
+  return low + 1;
+}
 
 /** True when version a is older than b ("0.3.1" < "0.4.0"). */
 export function older(a, b) {
@@ -482,21 +814,51 @@ export function languageOf(fileName, code = '') {
   if (ext === 'js' || ext === 'mjs') return 'js';
   if (ext === 'agsl' || ext === 'sksl') return 'agsl';
   if (/\buniform\s+shader\b|\bhalf4\s+main\s*\(/.test(code)) return 'agsl';
-  const marks = [...code.matchAll(/^\s*(--|\/\/)\s*@\w+/gm)].map((m) => m[1]);
+  const marks = [...code.matchAll(new RegExp(`${LINE_START}(--|//)\\s*@\\w+`, 'gm'))].map((m) => m[1]);
   if (marks.length) return marks.filter((m) => m === '--').length >= marks.length / 2 ? 'lua' : 'js';
-  if (/^\s*local\s|\bend\s*$|\bthen\b|~=|\.\./m.test(code)) return 'lua';
-  return /\b(const|let|function|=>)\b|;\s*$/m.test(code) ? 'js' : 'lua';
+  if (/^[ \t]*local\s|\bend[ \t]*$|\bthen\b|~=|\.\./m.test(code)) return 'lua';
+  return /\b(const|let|function|=>)\b|;[ \t]*$/m.test(code) ? 'js' : 'lua';
 }
 
 /** As Kolahal's ScriptMeta.uses: the known names of every `@uses` line, in USES order. */
 export const usesOf = (code) => {
-  const named = new Set([...code.matchAll(/^\s*(--|\/\/)\s*@uses\b(.*)$/gm)].flatMap((m) => usesNames(m[2])));
+  const named = new Set([...code.matchAll(new RegExp(`${LINE_START}(--|//)\\s*@uses\\b(.*)$`, 'gm'))].flatMap((m) => usesNames(m[2])));
   return USES.filter((u) => named.has(u));
 };
 /** The hosts on one `@connects` line, after it, in lower case: hosts compare without case. */
 const hostsOf = (rest) => rest.toLowerCase().split(/[\s,]+/).filter(Boolean);
 /** The hosts of every `@connects` line: several lines add up. */
 const connectsOf = (code) => [...new Set(every(code, 'connects').flatMap(({ rest }) => hostsOf(rest)))];
+/**
+ * What a script reaches and may do by the names in its code ([namesIn]), as Kolahal's ScriptMeta.Parsed reads them, and
+ * as a run is held to them: one whose code names nothing of the internet has none, however it gets at the call.
+ */
+export function readsOf(code) {
+  // Where the language isn't known, the word image on an @share line would count: it isn't a picture that it fetches.
+  const names = namesIn(commentLang(code) ? code : code.replace(SHARE_LINE, ''));
+  return {
+    internet: INTERNET.test(names),
+    requests: REQUESTS.test(names),
+    status: STATUS.test(names),
+    notifies: NOTIFY.test(names),
+    page: has(code, 'page') || PAGE_CALL.test(names),
+  };
+}
+/** The switches on a script's page in Kolahal, in its order, but for its events ([ACCESS_LABELS]). [reads]: [readsOf]'s. */
+export const accessOf = (code, reads = readsOf(code)) => [
+  ...(reads.internet ? ['internet'] : []), ...(reads.status ? ['header'] : []), ...(reads.notifies ? ['notify'] : []), ...usesOf(code),
+];
+/** As Kolahal's ScriptMeta.connects: the hosts its requests may go to. Without an @connects line, any address when it makes requests. */
+export const reachOf = (code, reads = readsOf(code)) => (has(code, 'connects')
+  ? [...new Set(every(code, 'connects').flatMap(({ rest }) => usesNames(rest)).filter(isHostPattern).map((h) => h.replace(/\.+$/, '')))]
+  : reads.requests ? ['*'] : []);
+/** As Kolahal's ScriptAccess.warning, for everything the script asks for: the words about private data with the internet, or null. */
+export function privateWarning(access) {
+  const items = access.includes('internet') ? Object.keys(PRIVATE).filter((u) => access.includes(u)).map((u) => PRIVATE[u]) : [];
+  if (!items.length) return null;
+  const list = items.length === 1 ? items[0] : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+  return `This plugin can read your ${list}${items.length > 1 ? ', and' : ' and'} use the internet. Only allow both for a plugin you trust.`;
+}
 /** As Kolahal's ScriptMeta.isScreen: it says `@uses tty`. */
 const isScreen = (code) => usesOf(code).includes('tty');
 
@@ -550,89 +912,6 @@ function widgetIssue(rest) {
   return null;
 }
 
-/** The code with its comment lines emptied: a note about `http.get` is not a call. */
-const bodyOf = (code, lang) => {
-  const comment = lang === 'lua' ? '--' : '//';
-  return linesOf(code).map((line) => (line.trimStart().startsWith(comment) ? '' : line)).join('\n');
-};
-
-/**
- * [code] with its comments and the text of its strings turned into spaces, as ScriptCheck.codeOnly reads it from
- * Kolahal 1.12.0: a note about `http.get` is not a call, and neither is "kolahal-backup.json" or "notes.txt". Line
- * breaks stay, so every offset keeps its line.
- * - Lua: `-- …` to the line's end, `--[[ … ]]` and `--[==[ … ]==]`; '…' and "…", where a backslash escapes the
- *   next character; long strings `[[ … ]]` and `[==[ … ]==]`.
- * - JavaScript: `// …` to the line's end and `/* … *\/`; '…' and "…" as in Lua; templates `…`, whose `${ … }`
- *   parts are code again.
- * - A quoted string that no quote closes ends at its line's end. A long string, long comment, block comment or
- *   template that never closes runs to the end.
- */
-const codeOf = (code, lang) => {
-  const out = code.split('');
-  const n = code.length;
-  const blank = (from, to) => { for (let k = from; k < Math.min(to, n); k++) if (out[k] !== '\n') out[k] = ' '; };
-  const quotedEnd = (start) => {
-    const quote = code[start];
-    let k = start + 1;
-    while (k < n) {
-      if (code[k] === '\\') k += 2;
-      else if (code[k] === quote) return k + 1;
-      else if (code[k] === '\n') return k;
-      else k++;
-    }
-    return n;
-  };
-  const lineEnd = (start) => { const k = code.indexOf('\n', start); return k < 0 ? n : k; };
-  if (lang === 'lua') {
-    // The level of a long bracket at [start] (`[[` is 0, `[==[` is 2), or -1 when there is none.
-    const level = (start) => {
-      if (start >= n || code[start] !== '[') return -1;
-      let k = start + 1;
-      while (k < n && code[k] === '=') k++;
-      return k < n && code[k] === '[' ? k - start - 1 : -1;
-    };
-    const longEnd = (start, lvl) => {
-      const close = `]${'='.repeat(lvl)}]`;
-      const k = code.indexOf(close, start + lvl + 2);
-      return k < 0 ? n : k + close.length;
-    };
-    for (let i = 0; i < n;) {
-      const c = code[i];
-      let end = -1;
-      if (c === '-' && code[i + 1] === '-') { const l = level(i + 2); end = l >= 0 ? longEnd(i + 2, l) : lineEnd(i); }
-      else if (c === '[') { const l = level(i); end = l >= 0 ? longEnd(i, l) : -1; }
-      else if (c === '"' || c === "'") end = quotedEnd(i);
-      if (end < 0) i++; else { blank(i, end); i = end; }
-    }
-    return out.join('');
-  }
-  // For each `${ … }` open around this point: the braces opened inside it and not closed yet.
-  const subs = [];
-  let inTemplate = false;
-  for (let i = 0; i < n;) {
-    const c = code[i];
-    const next = i + 1 < n ? code[i + 1] : ' ';
-    if (inTemplate) {
-      if (c === '\\') { blank(i, i + 2); i += 2; }
-      else if (c === '`') { blank(i, i + 1); i++; inTemplate = false; }
-      else if (c === '$' && next === '{') { blank(i, i + 2); i += 2; subs.push(0); inTemplate = false; }
-      else { blank(i, i + 1); i++; }
-      continue;
-    }
-    if (c === '/' && next === '/') { const e = lineEnd(i); blank(i, e); i = e; }
-    else if (c === '/' && next === '*') { const k = code.indexOf('*/', i + 2); const e = k < 0 ? n : k + 2; blank(i, e); i = e; }
-    else if (c === '"' || c === "'") { const e = quotedEnd(i); blank(i, e); i = e; }
-    else if (c === '`') { blank(i, i + 1); i++; inTemplate = true; }
-    else if (c === '{') { if (subs.length) subs[subs.length - 1]++; i++; }
-    else if (c === '}' && subs.length) {
-      // The `}` that closes a `${`: what follows is the template's text again.
-      if (subs[subs.length - 1] === 0) { subs.pop(); blank(i, i + 1); inTemplate = true; } else subs[subs.length - 1]--;
-      i++;
-    } else i++;
-  }
-  return out.join('');
-};
-
 /**
  * What Kolahal's editor says about [code] when it is saved (ScriptCheck.check), in its words. [api]: the API's
  * names in this language, { names, namespaces }, as the website keeps them (api-names.json); without it, calls
@@ -681,6 +960,18 @@ function editorIssues(code, lang, api) {
       const bad = words.find((w) => !SHARES.includes(w));
       if (bad !== undefined) add(i + 1, `@share ${bad} isn't valid: ${SHARES.join(', ')}`);
     }
+    if (name === 'shaders') {
+      const names = usesNames(rest);
+      if (!names.length) add(i + 1, '@shaders needs the names of the shaders it brings, such as rings, waves');
+      const bad = names.find((n) => !PACK_NAME.test(n));
+      if (bad !== undefined) add(i + 1, `@shaders ${bad} isn't a name: small letters, digits and -, at most 40`);
+    }
+    if (name === 'web') {
+      const names = usesNames(rest);
+      if (!names.length) add(i + 1, '@web needs the names of the web files it brings, such as lesson.html, lesson.css');
+      const bad = names.find((n) => !WEB_NAME.test(n));
+      if (bad !== undefined) add(i + 1, `@web ${bad} isn't a web file's name: small letters, digits and -, at most 40, then .html, .css, .js or .svg`);
+    }
     if (name === 'gives') {
       const bad = usesNames(rest).find((g) => !GIVES_NAME.test(g));
       if (bad) add(i + 1, `@gives ${bad} isn't a name: small letters, digits, - and _, at most 20`);
@@ -712,7 +1003,7 @@ function editorIssues(code, lang, api) {
     });
   }
 
-  const body = codeOf(code, lang);
+  const body = codeOnly(code, lang);
   const uses = usesOf(code);
   for (const [use, call] of NEEDS) {
     if (uses.includes(use)) continue;
@@ -735,7 +1026,8 @@ function editorIssues(code, lang, api) {
         let near = null;
         let best = Infinity;
         for (const n of sorted) {
-          if (!n.startsWith(`${ns}.`)) continue;
+          // One that is more than two letters longer or shorter is no near name.
+          if (!n.startsWith(`${ns}.`) || Math.abs(n.length - full.length) > 2) continue;
           const d = editDistance(n, full);
           if (d < best) [near, best] = [n, d];
         }
@@ -748,29 +1040,32 @@ function editorIssues(code, lang, api) {
     .sort((a, b) => a.line - b.line);
 }
 
+/** How much of the code from a call on is read for its arguments, and how many calls: enough for any plugin, and odd text ends soon. */
+const CALL_MAX = 16 * 1024;
+const CALLS_MAX = 150;
+
 /**
- * The arguments of each call that [call] finds in [body]: from the bracket after its name (a Lua call may
- * take a table without parentheses, `http.request{ … }`) to the one that closes it. Strings are skipped.
+ * The arguments of each call that [call] finds in [body] ([fieldsOf]'s): from the bracket after its name (a Lua call
+ * may take a table without parentheses, `http.request{ … }`) to the one that closes it.
  */
 function callArguments(body, call) {
   const out = [];
   for (const m of body.matchAll(call)) {
+    if (out.length === CALLS_MAX) break;
     const start = m.index + m[0].length - 1;
-    let depth = 0;
-    let quote = null;
-    let i = start;
-    for (; i < body.length; i++) {
-      const c = body[i];
-      if (quote) {
-        if (c === '\\') i++;
-        else if (c === quote) quote = null;
-      } else if (c === '"' || c === "'" || c === '`') quote = c;
-      else if ('({['.includes(c)) depth++;
-      else if (')}]'.includes(c) && --depth === 0) break;
-    }
-    out.push({ index: m.index, text: body.slice(start, i + 1) });
+    out.push({ index: m.index, text: body.slice(start, bracketEnd(body, start) ?? start + CALL_MAX) });
   }
   return out;
+}
+
+/** Where the bracket at [start] of [body] ends, after the one that closes it, or null. */
+function bracketEnd(body, start) {
+  let depth = 0;
+  for (let i = start; i < body.length && i - start < CALL_MAX; i++) {
+    if ('({['.includes(body[i])) depth++;
+    else if (')}]'.includes(body[i]) && --depth === 0) return i + 1;
+  }
+  return null;
 }
 
 /**
@@ -780,43 +1075,19 @@ function callArguments(body, call) {
 function ownFields(text) {
   const own = /^\(\s*\{/.test(text) ? 2 : 1;
   let depth = 0;
-  let quote = null;
   let out = '';
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    const from = i;
-    if (quote) {
-      if (c === '\\') i++;
-      else if (c === quote) quote = null;
-    } else if (c === '"' || c === "'" || c === '`') quote = c;
-    else if ('({['.includes(c)) depth++;
+  for (const c of text) {
+    if ('({['.includes(c)) depth++;
     else if (')}]'.includes(c)) depth--;
-    if (depth <= own) out += text.slice(from, i + 1);
+    if (depth <= own) out += c;
   }
   return out;
 }
 
-/**
- * The text of each quoted string in [body], "…", '…' or `…`. A quote that isn't closed on its line (an
- * apostrophe in a comment after the code) ends there; only a backtick's string goes on to the next line.
- */
-function stringsOf(body) {
+/** The strings of [code], as written with their marks. */
+function stringsOf(code, lang) {
   const out = [];
-  let quote = null;
-  let start = 0;
-  for (let i = 0; i < body.length; i++) {
-    const c = body[i];
-    if (quote) {
-      if (c === '\\') i++;
-      else if (c === quote || (c === '\n' && quote !== '`')) {
-        out.push(body.slice(start, i));
-        quote = null;
-      }
-    } else if (c === '"' || c === "'" || c === '`') {
-      quote = c;
-      start = i + 1;
-    }
-  }
+  scanCode(code, lang, true, (part, start, end) => { if (part === 'string') out.push(code.slice(start, end)); });
   return out;
 }
 
@@ -830,29 +1101,27 @@ const givesField = (name) => new RegExp(`(?<![.\\w$])["']?${name}["']?\\s*[:=](?
  */
 function namedFiles(code, lang) {
   const out = [];
-  const body = bodyOf(code, lang);
-  // Offsets in [body] aren't [code]'s: a comment line is empty there. Its lines are the same.
-  const at = (index) => linesOf(code).slice(0, lineAt(body, index) - 1).reduce((n, line) => n + line.length + 1, 0);
+  const body = fieldsOf(code, lang);
   for (const { index, text } of callArguments(body, /(?<![.\w])http\s*\.\s*request\s*[({]/g)) {
     const own = ownFields(text);
     for (const name of ['save', 'file']) {
       const field = givesField(name).exec(own);
-      if (field && /["'`]/.test(own[field.index + field[0].length] ?? '')) out.push([at(index), `http.request's ${name} with a name`]);
+      if (field && /["'`]/.test(own[field.index + field[0].length] ?? '')) out.push([index, `http.request's ${name} with a name`]);
     }
   }
   for (const [call, what] of [
-    [/(?<![.\w])wallpaper\s*\.\s*set\s*\(\s*["'`]/, 'wallpaper.set'],
-    [/(?<![.\w])http\s*\.\s*base64\s*\(\s*["'`]/, 'http.base64'],
-    [/(?<![.\w])files\s*\.\s*zip\s*\(\s*["'`]/, 'files.zip'],
-    [/(?<![.\w])db\s*\.\s*export\s*\(\s*["'`]/, 'db.export'],
+    [/(?<![.\w])wallpaper\s*\.\s*set\s*\(?\s*["'`]/, 'wallpaper.set'],
+    [/(?<![.\w])http\s*\.\s*base64\s*\(?\s*["'`]/, 'http.base64'],
+    [/(?<![.\w])files\s*\.\s*zip\s*\(?\s*["'`]/, 'files.zip'],
+    [/(?<![.\w])db\s*\.\s*export\s*\(?\s*["'`]/, 'db.export'],
   ]) {
     const hit = call.exec(body);
-    if (hit) out.push([at(hit.index), `${what} with a name`]);
+    if (hit) out.push([hit.index, `${what} with a name`]);
   }
   // An entry that is a name, alone in the list or as an entry's `file`. Its `name` and `text` aren't files.
   for (const { index, text } of callArguments(body, /(?<![.\w])files\s*\.\s*zip\s*\(/g)) {
     if (/[{[,]\s*(["'`])(?:\\.|(?!\1)[^\\\n])*\1\s*[,;}\]]/.test(text) || new RegExp(`${givesField('file').source}["'\`]`).test(text)) {
-      out.push([at(index), 'files.zip with a file\'s name']);
+      out.push([index, 'files.zip with a file\'s name']);
     }
   }
   return out;
@@ -875,7 +1144,7 @@ function olderKolahalIssues(code, lang) {
   const requires = value(code, 'requires');
   const since = (v) => requires && VERSION.test(requires) && !older(requires, v);
   const comment = lang === 'lua' ? '--' : '//';
-  const body = bodyOf(code, lang);
+  const body = fieldsOf(code, lang);
   const requests = callArguments(body, /(?<![.\w])http\s*\.\s*request\s*[({]/g);
   const timeout = requests
     .find(({ text }) => /(?<![.\w$])["']?timeout["']?\s*[:=](?!=)/.test(text));
@@ -916,91 +1185,59 @@ function olderKolahalIssues(code, lang) {
 }
 
 /**
- * [body] as code alone: the text inside each string and each comment after code turned into spaces, so that a
- * page.show in a log's words or a brace in a string doesn't count. Every character keeps its place, and a quote
- * keeps its mark. A string ends at its line's end, but a JavaScript template's.
- */
-function codeOnly(body, lang) {
-  const out = body.split('');
-  const comment = lang === 'lua' ? '--' : '//';
-  let quote = null;
-  for (let i = 0; i < out.length; i++) {
-    const c = body[i];
-    if (quote) {
-      if (c === '\\' && body[i + 1] !== '\n') { out[i] = ' '; out[++i] = ' '; } else if (c === quote) quote = null;
-      else if (c === '\n') { if (quote !== '`') quote = null; } else out[i] = ' ';
-    } else if (c === '"' || c === "'" || (c === '`' && lang === 'js')) quote = c;
-    else if (body.startsWith(comment, i)) {
-      for (; i < out.length && body[i] !== '\n'; i++) out[i] = ' ';
-    }
-  }
-  return out.join('');
-}
-
-/** The text of the bracket that opens at [start] of [code] (as codeOnly gives it), to the one that closes it, or null. */
-function bracketAt(code, start) {
-  let depth = 0;
-  for (let i = start; i < code.length; i++) {
-    if ('({['.includes(code[i])) depth++;
-    else if (')}]'.includes(code[i]) && --depth === 0) return { start, end: i + 1 };
-  }
-  return null;
-}
-
-/**
  * What a page's description says against the way a page is laid out (the API guide's "How a page is laid out"), as
- * [line, words] pairs, read from the code alone and only where the code says it plainly:
+ * [line, words] pairs, read from [body] ([fieldsOf]'s) and only where the code says it plainly:
  * - a call of page.show that stands alone, so the code can't know that no page opened and write to the log;
  * - in a `cards` written out with two lists or more, a list with no `title` of its own;
  * - a label "Previous" or "Next", which says nothing of where it goes.
  */
 function pageIssues(body, lang) {
   const out = [];
-  const code = codeOnly(body, lang);
   // A value is taken after these: the call's answer is used. After anything else (`then`, `)`, `}`, a name
   // that ends the line before) the call is a statement of its own.
   const taken = lang === 'lua'
     ? /(?:[=(,[{<>+\-*/%^#~]|\.\.|\b(?:return|not|and|or|if|elseif|while|until))$/
     : /(?:[=(,[?:!<>+\-*/%&|^~]|\$\{|\b(?:return|await|void|typeof|yield|in|of|case))$/;
-  for (const m of code.matchAll(/(?<![.\w$])page\s*\.\s*show\b/g)) {
-    if (!taken.test(code.slice(0, m.index).trimEnd())) {
+  for (const m of body.matchAll(/(?<![.\w$])page\s*\.\s*show\b/g)) {
+    let before = m.index;
+    while (before > 0 && !body[before - 1].trim()) before--;
+    if (!taken.test(body.slice(Math.max(0, before - 12), before))) {
       out.push([lineAt(body, m.index), 'page.show\'s answer isn\'t used\nWhere it is false, no page opens: page.log writes the page to the log']);
     }
   }
   // Each `cards = { … }` or `cards: [ … ]` written out: its own cards, the text of each at its own level.
-  for (const m of code.matchAll(/(?<![.\w$])["']?cards["']?\s*[:=]\s*([{[])/g)) {
-    const all = bracketAt(code, m.index + m[0].length - 1);
-    if (!all) continue;
-    // Each card: where it starts, and its text at its own level (nested tables as spaces), as written and as code.
+  let blocks = 0;
+  for (const m of body.matchAll(/(?<![.\w$])["']?cards["']?\s*[:=]\s*([{[])/g)) {
+    if (++blocks > CALLS_MAX) break;
+    const start = m.index + m[0].length - 1;
+    const end = bracketEnd(body, start);
+    if (!end) continue;
+    // Each card: where it starts, and its text at its own level (nested tables as spaces).
     const cards = [];
     let card = null;
     let depth = 0;
-    for (let i = all.start + 1; i < all.end - 1; i++) {
-      const c = code[i];
+    for (let i = start + 1; i < end - 1; i++) {
+      const c = body[i];
       if (')}]'.includes(c)) depth--;
       if (depth === 0 && (c === ',' || c === ';')) {
         if (card) cards.push(card);
         card = null;
         continue;
       }
-      if (!card && c.trim()) card = { at: i, text: '', code: '' };
-      if (card) {
-        card.text += depth <= 1 ? body[i] : ' ';
-        card.code += depth <= 1 ? c : ' ';
-      }
+      if (!card && c.trim()) card = { at: i, text: '' };
+      if (card) card.text += depth <= 1 ? c : ' ';
       if ('({['.includes(c)) depth++;
     }
     if (card) cards.push(card);
     const lists = cards.filter((x) => /(?<![.\w$])["']?kind["']?\s*[:=]\s*["'`]list["'`]/.test(x.text));
     if (lists.length < 2) continue;
-    for (const { at, text, code: own } of lists) {
+    for (const { at, text } of lists) {
       // A title in a spread (`...base`) can't be seen here.
-      if (/(?<![.\w$])["']?title["']?\s*[:=]/.test(text) || own.includes('...')) continue;
+      if (/(?<![.\w$])["']?title["']?\s*[:=]/.test(text) || text.includes('...')) continue;
       out.push([lineAt(body, at), 'A list on the page has no title\nWith two lists or more, each has its own title, and its count as its badge']);
     }
   }
   for (const m of body.matchAll(/(?<![.\w$])["']?label["']?\s*[:=]\s*["'`](Previous|Next)["'`]/gi)) {
-    if (!code[m.index].trim()) continue; // in a string or a comment
     out.push([lineAt(body, m.index), `"${m[1]}" doesn't say where it goes\nThe page's previous and next name it, such as November or Fri 11`]);
   }
   const seen = new Set();
@@ -1011,8 +1248,10 @@ function pageIssues(body, lang) {
 function libraryIssues(name, code, lang) {
   const out = [];
   const add = (line, text, level) => out.push(issue(line, text, 'library', level));
-  const body = bodyOf(code, lang);
+  const body = fieldsOf(code, lang);
   const firstHit = (re) => { const m = re.exec(body); return m ? lineAt(body, m.index) : null; };
+  // The text a match of [body] ends with, as written: it ends before its quote.
+  const textIn = (m) => code.slice(m.index + m[0].length - 1 - m[1].length, m.index + m[0].length - 1);
 
   if (name !== undefined && name !== null) {
     if (!NAME.test(name)) add(1, `${name} isn't a name the library takes\nSmall letters, digits, - and _, at most 40`);
@@ -1035,6 +1274,8 @@ function libraryIssues(name, code, lang) {
   const onLines = every(code, 'on').map(({ line, rest }) => ({ line, ...readOn(rest) }));
   const appsLine = onLines.find((o) => o.events.some(([e, apps]) => e === 'notification' && apps.some((a) => PACKAGE.test(a))));
   if (appsLine) needs(appsLine.line, '@on notification names apps', SINCE.notifyApps);
+  const onVpn = onLines.find((o) => o.events.some(([e]) => e === 'vpn'));
+  if (onVpn) needs(onVpn.line, 'It runs @on vpn', SINCE.vpn);
   const onNotification = onLines.find((o) => o.events.some(([e]) => e === 'notification'));
   if (onNotification && !uses.includes('notifications')) add(onNotification.line, '@on notification needs a `@uses notifications` line');
 
@@ -1042,7 +1283,8 @@ function libraryIssues(name, code, lang) {
   const gives = every(code, 'gives').flatMap(({ rest }) => usesNames(rest));
   if (new Set(gives).size > GIVES_MAX) add(lineOf(code, 'gives'), `@gives names ${new Set(gives).size} values\nAt most ${GIVES_MAX}`);
   for (const m of body.matchAll(/(?<![.\w])shader\s*\.\s*give\s*\(\s*["'`]([^"'`]*)["'`]/g)) {
-    if (!gives.includes(m[1].toLowerCase())) add(lineAt(body, m.index), `shader.give("${m[1]}") needs a \`@gives ${m[1].toLowerCase()}\` line`);
+    const given = textIn(m);
+    if (!gives.includes(given.toLowerCase())) add(lineAt(body, m.index), `shader.give("${given}") needs a \`@gives ${given.toLowerCase()}\` line`);
   }
   const giveLine = firstHit(/(?<![.\w])shader\s*\.\s*give\b/);
   if (giveLine && !gives.length) add(giveLine, 'shader.give needs a @gives line');
@@ -1053,6 +1295,19 @@ function libraryIssues(name, code, lang) {
   if (uses.includes('files')) needs(lineOf(code, 'uses'), 'It uses files', SINCE.files);
   if (uses.includes('wallpaper')) needs(lineOf(code, 'uses'), 'It uses wallpaper', SINCE.wallpaper);
   if (uses.includes('add')) needs(lineOf(code, 'uses'), 'It uses add', SINCE.add);
+  // The files it brings. Whether they are there is [packIssues]' to say: a plugin alone has none to look at.
+  for (const [line, what, max] of [['shaders', 'shaders', PACK_MAX], ['web', 'files', WEB_MAX]]) {
+    if (has(code, line)) needs(lineOf(code, line), `It has an @${line} line`, SINCE.pack);
+    const brings = every(code, line).flatMap(({ rest }) => usesNames(rest));
+    if (new Set(brings).size > max) add(lineOf(code, line), `@${line} names ${new Set(brings).size} ${what}\nAt most ${max}`);
+    const twice = brings.find((n, i) => brings.indexOf(n) !== i);
+    if (twice) add(lineOf(code, line), `@${line} names ${twice} twice`);
+  }
+  const webCard = firstHit(new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*web\\s*["'\`]`, 'i'));
+  if (webCard) needs(webCard, 'It has a web card', SINCE.pack);
+  const shaderCard = firstHit(new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*shader\\s*["'\`]`, 'i'));
+  const shaderLine = /^shader(\s|$)/i.test(every(code, 'widget')[0]?.rest.trim() ?? '') ? lineOf(code, 'widget') : null;
+  if (shaderCard ?? shaderLine) needs(shaderCard ?? shaderLine, 'It has a shader card', SINCE.pack);
   if (has(code, 'share')) needs(lineOf(code, 'share'), 'It has an @share line', SINCE.share);
   const buttons = callArguments(body, /(?<![.:\w])notify\s*\(/g).find(({ text }) => givesField('actions').test(text));
   if (buttons) needs(lineAt(body, buttons.index), 'Its notification has buttons', SINCE.notifyActions);
@@ -1101,7 +1356,7 @@ function libraryIssues(name, code, lang) {
   ].map((k) => `a ${k} widget`);
   const up = lineKind === 'countdown' ? COUNTS_UP.exec(body) : null;
   if (up) newer.push('a countdown\'s since');
-  const tables = lineKind === 'table' ? [] : [...body.matchAll(TABLE_NAMED)].map((m) => ({ index: m.index, fields: fieldsAround(body, m.index) }));
+  const tables = lineKind === 'table' ? [] : [...body.matchAll(TABLE_NAMED)].slice(0, CALLS_MAX).map((m) => ({ index: m.index, fields: fieldsAround(body, m.index) }));
   const marked = tables.find((t) => TABLE_MARK.test(t.fields));
   const strong = tables.find((t) => TABLE_STRONG.test(t.fields));
   if (marked) newer.push('a table\'s mark');
@@ -1119,13 +1374,14 @@ function libraryIssues(name, code, lang) {
     if (!desc.length) add(line, `@secret ${secret} needs a few words after the site\nWhat it is and where to get one`);
   }
   const declared = secrets.map(({ words }) => words[0]);
-  for (const m of code.matchAll(/\bsecrets\.get\s*\(\s*["'`]([^"'`]*)["'`]/g)) {
-    if (!declared.includes(m[1])) add(lineAt(code, m.index), `secrets.get("${m[1]}") needs a \`@secret ${m[1]} <site> <description>\` line`);
+  for (const m of body.matchAll(/\bsecrets\.get\s*\(\s*["'`]([^"'`]*)["'`]/g)) {
+    const key = textIn(m);
+    if (!declared.includes(key)) add(lineAt(body, m.index), `secrets.get("${key}") needs a \`@secret ${key} <site> <description>\` line`);
   }
-  const secretsLine = secrets[0]?.line ?? (/\bsecrets\.get\s*\(/.test(code) ? lineAt(code, code.search(/\bsecrets\.get\s*\(/)) : null);
+  const secretsLine = secrets[0]?.line ?? firstHit(/\bsecrets\.get\s*\(/);
   if (secretsLine) needs(secretsLine, 'It uses secrets', SINCE.secrets);
-  const styles = code.search(/\b(fmt|md)\.\w+\s*\(|\blogs\s*\(/);
-  if (styles >= 0) needs(lineAt(code, styles), 'It uses fmt, md or logs', SINCE.styles);
+  const styles = firstHit(/\b(fmt|md)\.\w+\s*\(|\blogs\s*\(/);
+  if (styles) needs(styles, 'It uses fmt, md or logs', SINCE.styles);
   if (uses.includes('dnd') || uses.includes('work')) needs(lineOf(code, 'uses'), 'It uses dnd or work', SINCE.device);
 
   // Settings: each named once, with a default and a description; each one the code reads declared (a
@@ -1152,6 +1408,9 @@ function libraryIssues(name, code, lang) {
     ['backup', 'zip|files', SINCE.zip],
     ['files', 'zip', SINCE.zip],
     ['http', 'base64', SINCE.base64],
+    ['shader', 'redraw|picture', SINCE.pack],
+    ['fmt', 'mono', SINCE.mono],
+    ['device', 'vpn', SINCE.vpn],
   ]) {
     const hit = new RegExp(`(?<![.\\w])${ns}\\s*\\.\\s*(${names})\\b`).exec(body);
     if (hit) needs(lineAt(body, hit.index), `It calls ${ns}.${hit[1]}`, version);
@@ -1166,6 +1425,13 @@ function libraryIssues(name, code, lang) {
   if (tapPage) needs(tapPage, 'A tap opens its page', SINCE.pages);
   const pageLog = firstHit(PAGE_LOG);
   if (pageLog) needs(pageLog, 'It calls page.log', SINCE.pages);
+  // Only beside a page: `pager` may be a name of the code's own elsewhere.
+  const pagers = pageShow || pageLog ? [...body.matchAll(PAGE_PAGER)] : [];
+  if (pagers.length) needs(lineAt(body, pagers[0].index), 'It uses a page\'s pager', SINCE.pager);
+  for (const m of pagers) {
+    const word = m[1] === undefined ? null : textIn(m);
+    if (word !== null && !PAGERS.includes(word.trim().toLowerCase())) add(lineAt(body, m.index), `pager must be ${PAGERS.join(' or ')}, not '${word}'`);
+  }
   const timeWord = TIME_WORDS.exec(body);
   if (timeWord) needs(lineAt(body, timeWord.index), `It calls fmt.${timeWord[1]}`, SINCE.pages);
 
@@ -1180,7 +1446,7 @@ function libraryIssues(name, code, lang) {
   const pageWord = pageLine?.rest.trim().split(/\s+/)[0];
   if (pageShow && pageWord) {
     const word = new RegExp(`(?<![\\w-])${pageWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`);
-    if (!stringsOf(body).some((s) => word.test(s))) {
+    if (!stringsOf(code, lang).some((s) => word.test(s))) {
       add(pageLine.line, `@page ${pageWord}: the code never reads "${pageWord}"\n${gui} runs the plugin with it to open the page`, 'warning');
     }
   }
@@ -1219,6 +1485,8 @@ function libraryIssues(name, code, lang) {
 export function scriptHeader(code) {
   const screen = isScreen(code);
   const uses = usesOf(code);
+  const reads = readsOf(code);
+  const access = accessOf(code, reads);
   const onLines = every(code, 'on').map(({ rest }) => readOn(rest));
   const named = new Set(onLines.flatMap((o) => o.events.map(([e]) => e)));
   const notification = onLines.flatMap((o) => o.events).filter(([e]) => e === 'notification');
@@ -1231,7 +1499,7 @@ export function scriptHeader(code) {
   const at = screen ? [] : [...new Set((value(code, 'at') ?? '').split(/[, ]/).filter((t) => t.trim()).map(normalizeTime).filter(Boolean))].sort();
   return {
     title: value(code, 'title'),
-    desc: code.match(/^\s*(--|\/\/)[ \t]*@desc[ \t]+(.+)$/m)?.[2]?.trim() || null,
+    desc: code.match(new RegExp(`${LINE_START}(--|//)[ \\t]*@desc[ \\t]+(.+)$`, 'm'))?.[2]?.trim() || null,
     author: value(code, 'author'),
     version: value(code, 'version'),
     requires: value(code, 'requires'),
@@ -1245,8 +1513,14 @@ export function scriptHeader(code) {
     at,
     notify: has(code, 'notify'),
     uses,
-    // The word image on an @share line isn't a picture it fetches.
-    internet: INTERNET.test(code.replace(SHARE_LINE, '')),
+    internet: reads.internet,
+    requests: reads.requests,
+    status: reads.status,
+    notifies: reads.notifies,
+    hasPage: reads.page,
+    access,
+    reach: reachOf(code, reads),
+    warning: privateWarning(access),
     connects: connectsOf(code),
     service: value(code, 'service'),
     terms: value(code, 'terms'),
@@ -1259,6 +1533,8 @@ export function scriptHeader(code) {
         const choices = !raw.startsWith('"') && raw.includes('|') ? [...new Set(raw.split('|').filter(Boolean))] : [];
         return { name: n, default: choices[0] ?? raw.replace(/^"(.*)"$/, '$1'), choices, desc };
       }),
+    shaders: [...new Set(every(code, 'shaders').flatMap(({ rest }) => usesNames(rest)).filter((n) => PACK_NAME.test(n)))],
+    web: [...new Set(every(code, 'web').flatMap(({ rest }) => usesNames(rest)).filter((n) => WEB_NAME.test(n)))],
     gives: [...new Set(every(code, 'gives').flatMap(({ rest }) => usesNames(rest)).filter((g) => GIVES_NAME.test(g)))].slice(0, GIVES_MAX),
   };
 }
@@ -1277,6 +1553,26 @@ export function checkScript({ name, code, lang, fileName, api } = {}) {
     library: libraryIssues(name, code, l),
     header: scriptHeader(code),
   };
+}
+
+/**
+ * What is wrong between a plugin's `@shaders` line and [files], the shaders in its folder's shaders/ as { name, bytes }, and
+ * between its `@web` line and [web], the files in web/, whose names have their endings: each one named has its file, each
+ * file is named, and together they aren't too large. Each shader itself is [checkShader]'s, with `pack`.
+ */
+export function packIssues(code, files, web = []) {
+  const out = [];
+  const header = scriptHeader(code);
+  for (const [line, list, ending, what] of [['shaders', files, '.agsl', 'shaders'], ['web', web, '', 'web files']]) {
+    const add = (text) => out.push(issue(lineOf(code, line), text, 'library'));
+    const named = header[line];
+    for (const n of named) if (!list.some((f) => f.name === n)) add(`@${line} names ${n}, and there is no ${line}/${n}${ending}`);
+    for (const f of list) if (!named.includes(f.name)) add(`${line}/${f.name}${ending} isn't on the plugin's @${line} line`);
+    const bytes = list.reduce((n, f) => n + f.bytes, 0);
+    if (bytes > PACK_BYTES) add(`The ${what} are ${bytes} bytes together\nThe library takes at most ${PACK_BYTES}`);
+  }
+  for (const f of web) if (!f.bytes || f.bytes > MAX_BYTES) out.push(issue(lineOf(code, 'web'), `web/${f.name} is ${f.bytes} bytes\nA file has 1 to ${MAX_BYTES}`, 'library'));
+  return out;
 }
 
 // ---- shaders --------------------------------------------------------------------------------------------
@@ -1368,6 +1664,20 @@ function readImage(text) {
   return { name, label, size: `${name}Size`, required };
 }
 
+/** The header's `@data` lines, in order: their line, what follows `@data`, and the { name, count } it says, or null when it can't be read. */
+function dataLines(code) {
+  const lines = [];
+  linesOf(code).forEach((l, i) => {
+    const m = /^\s*\/\/\s*@data\b[ \t]*(.*)$/i.exec(l);
+    if (!m) return;
+    const text = m[1].trim();
+    const [, name, count] = DATA_LINE.exec(text) ?? [];
+    const read = name && name !== 'content' && !(name in UNIFORMS) && Number(count) >= 1 && Number(count) <= DATA_NUMBERS_MAX;
+    lines.push({ line: i + 1, text, data: read ? { name, count: Number(count) } : null });
+  });
+  return lines;
+}
+
 /** The photo [code]'s first `@image` line says, or null. */
 const imageOf = (code) => { const first = imageLines(code)[0]; return first ? readImage(first.text) : null; };
 
@@ -1410,6 +1720,7 @@ export function shaderHeader(code) {
   };
   const seconds = String(pace.settles);
   const image = imageOf(code);
+  const data = dataLines(code).map((d) => d.data).filter(Boolean);
   const isImage = (n) => image !== null && (n === image.name || n === image.size);
   return {
     title: said('name', 'title'),
@@ -1424,8 +1735,9 @@ export function shaderHeader(code) {
     params,
     uniforms,
     image,
+    data,
     sets: uniforms.map((u) => u.name).filter((n) => n in UNIFORMS || isImage(n)),
-    unset: uniforms.map((u) => u.name).filter((n) => n !== 'content' && !(n in UNIFORMS) && !isImage(n) && !params.some((p) => p.name === n)),
+    unset: uniforms.map((u) => u.name).filter((n) => n !== 'content' && !(n in UNIFORMS) && !isImage(n) && !params.some((p) => p.name === n) && !data.some((d) => d.name === n)),
     tilt: uses('tilt'),
     suits: readSuits(said('suits')),
     redrawn: !animated ? null
@@ -1478,6 +1790,18 @@ function shaderAppIssues(code) {
     else if (!all.some((u) => u.name === p.name && floatsOf(u) === 1)) add(line, `the parameter '${p.name}' needs 'uniform float ${p.name};'`);
     seen.add(p.name);
   }
+  // The numbers a plugin gives: each line needs its array, of that size.
+  const data = dataLines(code);
+  if (data.length > DATA_MAX) add(data[DATA_MAX].line, `it has ${data.length} @data lines, and can have ${DATA_MAX}`);
+  const given = new Set();
+  for (const { line, text, data: d } of data) {
+    if (!d) { add(line, `'@data ${text}' can't be read: write '@data electrons 8', a name that Kolahal doesn't set and 1 to ${DATA_NUMBERS_MAX} numbers`); continue; }
+    if (given.has(d.name) || seen.has(d.name)) add(line, `'${d.name}' is there twice`);
+    else if (!new RegExp(`\\buniform\\s+float\\s+${d.name}\\s*\\[\\s*${d.count}\\s*\\]\\s*;`).test(uncommented(code))) {
+      add(line, `'@data ${d.name}' needs 'uniform float ${d.name}[${d.count}];'`);
+    }
+    given.add(d.name);
+  }
   // The header's lines that can't be read: left out, and the shader works without them.
   const tags = shaderTags(code);
   const quoted = (n, s) => (s ? `'@${n} ${s}'` : `'@${n}'`);
@@ -1495,11 +1819,16 @@ function shaderAppIssues(code) {
   return out.sort((a, b) => a.line - b.line);
 }
 
-/** What this repository asks of a shader it shares, besides what keeps Kolahal from using it ([shaderAppIssues]). */
-function shaderLibraryIssues(name, code) {
+/**
+ * What this repository asks of a shader it shares, besides what keeps Kolahal from using it ([shaderAppIssues]).
+ * [pack]: a plugin brings it. It has the plugin's author, version, license and @requires, and no one picks a photo for it.
+ */
+function shaderLibraryIssues(name, code, pack) {
   const out = [];
   const add = (line, text, level) => out.push(issue(line, text, 'library', level));
-  if (name !== undefined && name !== null) {
+  if (pack) {
+    if (!PACK_NAME.test(name)) add(1, `${name} isn't a name the library takes\nSmall letters, digits and -, at most 40, starting with a letter or digit`);
+  } else if (name !== undefined && name !== null) {
     if (!SHADER_NAME.test(name)) add(1, `${name} isn't a name the library takes\nSmall letters, digits, - and _, at most 40, starting with a letter or digit`);
     if (SHADER_WORDS.includes(name)) add(1, `${name} is a word of the shader command`);
     if (SHADER_BUNDLED.includes(name)) add(1, `${name} comes with Kolahal\nShare it under another name`);
@@ -1508,8 +1837,8 @@ function shaderLibraryIssues(name, code) {
   out.push(...oddBreaks(code, 'library'));
   const tags = shaderTags(code);
   const said = (...names) => names.map((n) => tags.get(n)?.value).find((v) => v) ?? null;
-  const missing = SHADER_REQUIRED.filter((names) => !said(...names)).map((names) => `@${names[0]}`);
-  if (missing.length) add(1, `No ${missing.join(', ')} line${missing.length > 1 ? 's' : ''}\nThe library needs @name, @description, @author, @version, @license and @requires`);
+  const missing = (pack ? SHADER_REQUIRED.slice(0, 1) : SHADER_REQUIRED).filter((names) => !said(...names)).map((names) => `@${names[0]}`);
+  if (missing.length) add(1, `No ${missing.join(', ')} line${missing.length > 1 ? 's' : ''}\n${pack ? 'A shader that a plugin brings needs @name' : 'The library needs @name, @description, @author, @version, @license and @requires'}`);
   const version = said('version');
   if (version && !VERSION.test(version)) add(tags.get('version').line, `@version ${version} isn't a version: numbers like 1.2`);
   const requires = said('requires');
@@ -1522,7 +1851,11 @@ function shaderLibraryIssues(name, code) {
   if (image && requires && VERSION.test(requires) && older(requires, IMAGE_SINCE)) {
     add(tags.get('requires').line, `It has an @image line, so it needs \`// @requires ${IMAGE_SINCE}\` or newer\nKolahal before ${IMAGE_SINCE} refuses its photo's uniform`);
   }
+  if (image && pack) add(imageLines(code)[0].line, 'A shader that a plugin brings can\'t have an @image line\nPeople pick a photo in the Shaders tab, which doesn\'t list it');
   const header = shaderHeader(code);
+  if (header.data.length && requires && VERSION.test(requires) && older(requires, SINCE.pack)) {
+    add(tags.get('requires').line, `It has an @data line, so it needs \`// @requires ${SINCE.pack}\` or newer`);
+  }
   linesOf(code).forEach((l, i) => {
     const m = /^\s*\/\/\s*@([A-Za-z]+)\b[ \t]*(.*)$/.exec(l);
     const p = m && m[1].toLowerCase() === 'param' && readParam(m[2].trim());
@@ -1530,7 +1863,7 @@ function shaderLibraryIssues(name, code) {
     if (problem) add(i + 1, `@param ${p.name} @follow ${p.follow}: ${problem}\nKolahal leaves it out`, 'warning');
   });
   for (const u of header.uniforms) {
-    if (u.name === 'content' || header.params.some((p) => p.name === u.name)) continue;
+    if (u.name === 'content' || header.params.some((p) => p.name === u.name) || header.data.some((d) => d.name === u.name)) continue;
     if (image && (u.name === image.name || u.name === image.size)) continue;
     if (!(u.name in UNIFORMS) && u.type !== 'shader') add(u.line, `uniform ${u.name}: Kolahal doesn't set it, so it stays 0\nMake it a const, or a @param`);
     if (u.color && floatsOf(u) < 3) add(u.line, `uniform ${u.name}: layout(color) needs three or four numbers`);
@@ -1543,12 +1876,15 @@ function shaderLibraryIssues(name, code) {
   return out.sort((a, b) => a.line - b.line);
 }
 
-/** Checks a shader, as [checkScript] a script. [name]: its file's name without `.agsl`; without one, the rules for names are left out. */
-export function checkShader({ name, code } = {}) {
+/**
+ * Checks a shader, as [checkScript] a script. [name]: its file's name without `.agsl`; without one, the rules for names are
+ * left out. [pack]: a plugin brings it ([shaderLibraryIssues]).
+ */
+export function checkShader({ name, code, pack = false } = {}) {
   return {
     lang: 'agsl',
     kolahal: shaderAppIssues(code),
-    library: shaderLibraryIssues(name, code),
+    library: shaderLibraryIssues(name, code, pack),
     header: shaderHeader(code),
   };
 }
