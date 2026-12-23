@@ -120,6 +120,10 @@ function checkShaderDir(dir) {
       animated: header.animated,
       // It follows how the phone leans: Kolahal says so in Get more shaders.
       tilt: header.tilt,
+      // For the filters of Get more shaders: what it works well over, how much of it can be changed, and a one-off's seconds.
+      suits: header.suits,
+      params: header.params.length,
+      once: header.once ?? undefined,
       requires: header.requires,
       size: bytes.length,
       sha256: createHash('sha256').update(bytes).digest('hex'),
