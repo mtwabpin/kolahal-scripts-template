@@ -156,7 +156,8 @@ function checkShaderDir(dir) {
       tilt: header.tilt,
       // For the filters of Get more shaders: what it works well over, how much of it can be changed, and a one-off's seconds.
       suits: header.suits,
-      params: header.params.length,
+      // The fade toward the newest lines is one setting for all shaders in Kolahal, not a shader's own (ShaderParam.isFade there).
+      params: header.params.filter((p) => !(p.title.toLowerCase() === 'fade toward the newest lines' && p.min === 0 && p.max === 1 && !p.whole)).length,
       once: header.once ?? undefined,
       requires: header.requires,
       size: bytes.length,

@@ -24,7 +24,9 @@
 /** What may stand before a header line's comment mark, on its line. As `^\s*`, which would read blank lines over and over. */
 const LINE_START = '^[^\\S\\n\\r\\u2028\\u2029]*';
 // As Kolahal's ScriptMeta.USES: what `@uses` may name.
-export const USES = ['notifications', 'clipboard', 'apps', 'commands', 'dnd', 'work', 'todos', 'notes', 'reminders', 'calendar', 'feeds', 'usage', 'tty', 'effects', 'termux', 'backup', 'schedule', 'files', 'wallpaper', 'add'];
+export const USES = ['internet', 'notifications', 'clipboard', 'apps', 'commands', 'dnd', 'work', 'todos', 'notes', 'reminders', 'calendar', 'feeds', 'usage', 'tty', 'effects', 'termux', 'backup', 'schedule', 'files', 'wallpaper', 'add'];
+// As Kolahal's ScriptMeta.withInternet: they need the internet, so naming one declares it too.
+const NEED_INTERNET = ['commands', 'termux'];
 // As Kolahal's ScriptMeta.EVENTS: what `@on` may name.
 export const EVENTS = ['unlock', 'charger', 'unplug', 'wifi', 'offline', 'vpn', 'notification', 'boot', 'headset'];
 // As Kolahal's ScriptCheck.DIRECTIVES: every `@` line a script's header may have, in its order.
@@ -37,6 +39,8 @@ export const SHARES = ['text', 'link', 'image'];
 const PACKAGE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/;
 // As Kolahal's ScriptCheck.NEEDS: calls Kolahal stops unless the script declares them with `@uses`.
 export const NEEDS = [
+  // The calls that go online, and the fields that hold a link or a picture (`{ url = link }`).
+  ['internet', /(?<![.\w])(http\s*\.\s*(get|request|cached)|rss\s*\.\s*(fetch|fresh)|web\s*\.\s*open|fmt\s*\.\s*link)\b|(?<=[{,]\s{0,60})(url|image)\b(?=\s*(:|=(?![=>])))/],
   ['notifications', /(?<![.\w])notifications\s*\.\s*recent\b/],
   ['clipboard', /(?<![.\w])clipboard\s*\.\s*\w+/],
   ['apps', /(?<![.\w])apps\s*\.\s*list\b/],
@@ -156,14 +160,12 @@ const REQUIRED = ['title', 'desc', 'author', 'version'];
 // As Kolahal's ScriptMeta.secrets: `@secret NAME site[,site] description`.
 const SECRET_NAME = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
 const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
-// As Kolahal's ScriptMeta.usesInternet, makesRequests, setsStatus and postsNotifications, looked for in [namesIn]: a
-// script that names one of these may reach the internet. A link of fmt.link is one, but the word `link` alone is
-// not. launcher.run may search a site, and a command that
-// termux.run runs may reach any website (Kolahal 1.10.1 counts it). `event.url` is the link that was shared with
-// it: reading it sends nothing.
-export const INTERNET = /\b(http|rss|image|web)\b|(?<!\bevent\??\.)\burl\b|\b(launcher|termux)\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*(launcher|termux)\b|["'`\[](launcher|termux)["'`\]]|\bfmt["'`\]\s]*((\?\.|\.)\s*link\b|(\?\.\s*)?\[\s*(["'`]|\[=*\[)\s*link\b)|\{[^{}]{0,200}\blink\b[^{}]{0,200}\}\s*=\s*fmt\b/;
-export const REQUESTS = /\b(http|rss|image)\b/;
+// As Kolahal's ScriptMeta.setsStatus, postsNotifications and hasPage, looked for in [namesIn]: they decide which switches
+// Kolahal shows, never what a script may do. That comes from its header lines alone.
 export const STATUS = /(?<![.:\w])(?:status\b(?!\s*(?::|=(?!=)))|(?<![{,]\s{0,60})status\s*:)/;
+export const STATUS_CALL = /(?<![.:\w])(?<!function\s{1,9})status\s*\(/;
+// A variable or a parameter of the script's own that has the name.
+export const OWN_STATUS = /(?<![.:\w])(?:(?:local|const|let|var)\s+(?:[\w$]+\s*,\s*)*status\b|(?:const|let|var)\s*\{[^{}]*\bstatus\b[^{}]*\}|function\b[^()]*\((?:[^()]*,)?\s*status\s*[,)]|status\s*=>)|\((?:[^()]*,)?\s*status\s*(?:,[^()]*)?\)\s*=>/;
 export const NOTIFY = /(?<![.:\w@])notify\b/;
 export const PAGE_CALL = /(?<![.:\w])page\.show\b/;
 const SHARE_LINE = new RegExp(`${LINE_START}(--|//)\\s*@share\\b(.*)$`, 'gm');
@@ -220,6 +222,7 @@ const SINCE = {
   schedule: '1.12.0', // @uses schedule, schedule.at, schedule.list, schedule.cancel
   files: '1.13.0', // @uses files, files.list, files.read, files.write, files.delete
   wallpaper: '1.13.0', // @uses wallpaper, wallpaper.set
+  wallpaperHome: '1.15.0', // wallpaper.set's home: an older Kolahal stops at it with "no option home"
   add: '1.14.0', // @uses add, todos.add, notes.add, reminders.add
   share: '1.14.0', // @share: an older Kolahal has no such line
   notifyActions: '1.14.0', // notify's actions: an older Kolahal shows the notification without its buttons
@@ -355,17 +358,9 @@ const LIST_FIELDS_EMPTY_DETAIL = [
 // ---- shaders (AGSL, Kolahal 0.5.17 and newer) -----------------------------------------------------------
 
 // As Kolahal's ShaderCatalog: a shader's name is one word at the prompt, and none of the `shader` command's
-// own words (WORDS). Those that come with Kolahal (BUNDLED) can't be shared under their names, and
-// `template-…` is for the templates it has (TEMPLATES).
+// own words (WORDS). `template-…` is for the templates that come with Kolahal (TEMPLATES).
 const SHADER_NAME = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 export const SHADER_WORDS = ['ls', 'use', 'on', 'off', 'set', 'reset', 'follow', 'values', 'play', 'words', 'get', 'check', 'reload', 'save', 'edit', 'rm', 'delete'];
-export const SHADER_BUNDLED = [
-  'crt', 'lcd', 'eink', 'paper', 'riso', 'graph', 'foil', 'lamp', 'dusk', 'frost',
-  'mountains', 'pond', 'dunes', 'blossom', 'rain', 'snowfall', 'flurries', 'leaf-fall', 'cherry-fall', 'aurora', 'night', 'fireflies', 'meadow', 'woods', 'trails', 'starry', 'plant-shadow', 'stained-glass', 'paper-boats', 'lighthouse', 'clockwork', 'koi', 'rain-window', 'rain-valley', 'rain-eaves', 'mandala',
-  'contour', 'ink', 'aura', 'day-ring', 'lanterns', 'kintsugi', 'record', 'candle', 'hourglass', 'windows',
-  'seismograph', 'hearts', 'hearts-fountain', 'hearts-falling', 'hearts-stream', 'hearts-poppers', 'hearts-fireworks',
-  'hearts-bounce', 'pulse', 'comet', 'breath', 'scan-line', 'spill', 'trace', 'northern-lights', 'photo-frame',
-];
 const SHADERS_SINCE = '0.5.17';
 // As Kolahal's ShaderMeta: how many numbers each type holds, and the uniforms Kolahal sets (KNOWN), with theirs.
 const FLOATS = {
@@ -820,9 +815,10 @@ export function languageOf(fileName, code = '') {
   return /\b(const|let|function|=>)\b|;[ \t]*$/m.test(code) ? 'js' : 'lua';
 }
 
-/** As Kolahal's ScriptMeta.uses: the known names of every `@uses` line, in USES order. */
+/** As Kolahal's ScriptMeta.uses: the known names of every `@uses` line, and the internet that some of them need, in USES order. */
 export const usesOf = (code) => {
   const named = new Set([...code.matchAll(new RegExp(`${LINE_START}(--|//)\\s*@uses\\b(.*)$`, 'gm'))].flatMap((m) => usesNames(m[2])));
+  if (NEED_INTERNET.some((u) => named.has(u))) named.add('internet');
   return USES.filter((u) => named.has(u));
 };
 /** The hosts on one `@connects` line, after it, in lower case: hosts compare without case. */
@@ -830,28 +826,27 @@ const hostsOf = (rest) => rest.toLowerCase().split(/[\s,]+/).filter(Boolean);
 /** The hosts of every `@connects` line: several lines add up. */
 const connectsOf = (code) => [...new Set(every(code, 'connects').flatMap(({ rest }) => hostsOf(rest)))];
 /**
- * What a script reaches and may do by the names in its code ([namesIn]), as Kolahal's ScriptMeta.Parsed reads them, and
- * as a run is held to them: one whose code names nothing of the internet has none, however it gets at the call.
+ * What Kolahal shows a switch for by the names in a script's code ([namesIn]), as its ScriptMeta.Parsed reads them. What
+ * the script may do isn't here: its `@uses` line says that ([usesOf]).
  */
 export function readsOf(code) {
   // Where the language isn't known, the word image on an @share line would count: it isn't a picture that it fetches.
   const names = namesIn(commentLang(code) ? code : code.replace(SHARE_LINE, ''));
   return {
-    internet: INTERNET.test(names),
-    requests: REQUESTS.test(names),
-    status: STATUS.test(names),
+    status: STATUS.test(names) && (STATUS_CALL.test(names) || !OWN_STATUS.test(names)),
     notifies: NOTIFY.test(names),
     page: has(code, 'page') || PAGE_CALL.test(names),
   };
 }
 /** The switches on a script's page in Kolahal, in its order, but for its events ([ACCESS_LABELS]). [reads]: [readsOf]'s. */
 export const accessOf = (code, reads = readsOf(code)) => [
-  ...(reads.internet ? ['internet'] : []), ...(reads.status ? ['header'] : []), ...(reads.notifies ? ['notify'] : []), ...usesOf(code),
+  ...usesOf(code).filter((u) => u === 'internet'), ...(reads.status ? ['header'] : []), ...(reads.notifies ? ['notify'] : []),
+  ...usesOf(code).filter((u) => u !== 'internet'),
 ];
-/** As Kolahal's ScriptMeta.connects: the hosts its requests may go to. Without an @connects line, any address when it makes requests. */
-export const reachOf = (code, reads = readsOf(code)) => (has(code, 'connects')
+/** As Kolahal's ScriptMeta.connects: the hosts its requests may go to. Without an @connects line, any address once it declares the internet. */
+export const reachOf = (code) => (has(code, 'connects')
   ? [...new Set(every(code, 'connects').flatMap(({ rest }) => usesNames(rest)).filter(isHostPattern).map((h) => h.replace(/\.+$/, '')))]
-  : reads.requests ? ['*'] : []);
+  : usesOf(code).includes('internet') ? ['*'] : []);
 /** As Kolahal's ScriptAccess.warning, for everything the script asks for: the words about private data with the internet, or null. */
 export function privateWarning(access) {
   const items = access.includes('internet') ? Object.keys(PRIVATE).filter((u) => access.includes(u)).map((u) => PRIVATE[u]) : [];
@@ -1084,6 +1079,27 @@ function ownFields(text) {
   return out;
 }
 
+/**
+ * Where [body] ([fieldsOf]'s) calls wallpaper.set with a `home` among its options, or null: a field of the table
+ * written out as its second value, not the word "home" of `where`. Options in a variable aren't seen.
+ */
+function wallpaperHome(body, lang) {
+  const gives = lang === 'js' ? /[{,]\s*(?:["']?home["']?\s*:|home\s*[,}])/ : /[{,;]\s*home\s*=(?!=)/;
+  for (const { index, text } of callArguments(body, /(?<![.\w])wallpaper\s*\.\s*set\s*\(/g)) {
+    let depth = 0;
+    for (let i = 0; i < text.length; i++) {
+      if ('({['.includes(text[i])) depth++;
+      else if (')}]'.includes(text[i])) depth--;
+      else if (depth === 1 && text[i] === ',') {
+        const options = text.slice(i + 1).trimStart();
+        if (options.startsWith('{') && gives.test(ownFields(options))) return index;
+        break;
+      }
+    }
+  }
+  return null;
+}
+
 /** The strings of [code], as written with their marks. */
 function stringsOf(code, lang) {
   const out = [];
@@ -1294,6 +1310,8 @@ function libraryIssues(name, code, lang) {
   if (uses.includes('schedule')) needs(lineOf(code, 'uses'), 'It uses schedule', SINCE.schedule);
   if (uses.includes('files')) needs(lineOf(code, 'uses'), 'It uses files', SINCE.files);
   if (uses.includes('wallpaper')) needs(lineOf(code, 'uses'), 'It uses wallpaper', SINCE.wallpaper);
+  const home = wallpaperHome(body, lang);
+  if (home !== null) needs(lineAt(body, home), 'It calls wallpaper.set with home', SINCE.wallpaperHome);
   if (uses.includes('add')) needs(lineOf(code, 'uses'), 'It uses add', SINCE.add);
   // The files it brings. Whether they are there is [packIssues]' to say: a plugin alone has none to look at.
   for (const [line, what, max] of [['shaders', 'shaders', PACK_MAX], ['web', 'files', WEB_MAX]]) {
@@ -1513,13 +1531,12 @@ export function scriptHeader(code) {
     at,
     notify: has(code, 'notify'),
     uses,
-    internet: reads.internet,
-    requests: reads.requests,
+    internet: uses.includes('internet'),
     status: reads.status,
     notifies: reads.notifies,
     hasPage: reads.page,
     access,
-    reach: reachOf(code, reads),
+    reach: reachOf(code),
     warning: privateWarning(access),
     connects: connectsOf(code),
     service: value(code, 'service'),
@@ -1831,7 +1848,6 @@ function shaderLibraryIssues(name, code, pack) {
   } else if (name !== undefined && name !== null) {
     if (!SHADER_NAME.test(name)) add(1, `${name} isn't a name the library takes\nSmall letters, digits, - and _, at most 40, starting with a letter or digit`);
     if (SHADER_WORDS.includes(name)) add(1, `${name} is a word of the shader command`);
-    if (SHADER_BUNDLED.includes(name)) add(1, `${name} comes with Kolahal\nShare it under another name`);
     if (name.startsWith('template-')) add(1, `${name}: template-… names are for the templates that come with Kolahal`);
   }
   out.push(...oddBreaks(code, 'library'));
