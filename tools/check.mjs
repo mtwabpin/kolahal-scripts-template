@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 
 // The rules themselves are in rules.mjs, which Kolahal's website runs too: this file reads the files, checks
 // their syntax, and writes what is published.
-import { NAME, RESERVED, checkScript, checkShader, normalizeTime, oneLine, packIssues, parseInterval, value } from './rules.mjs';
+import { NAME, RESERVED, byPlace, checkScript, checkShader, normalizeTime, oneLine, packIssues, parseInterval, value } from './rules.mjs';
 
 // The API's names in each language, as Kolahal's website keeps them (site/src/data/api-names.json in the app's
 // repository, copied here for this branch's Kolahal): a call that isn't in the API, such as http.gte, is an error.
@@ -27,9 +27,10 @@ const luac = ['luac5.4', 'luac'].find((cmd) => {
 // Kolahal runs a JavaScript script as the body of an async function (so it may `return` and `await`).
 const AsyncFunction = (async () => {}).constructor;
 
-function syntaxError(path, lang, code) {
+/** [module]: it is one, which JavaScript runs as the body of a function that isn't async (so it may not `await`). */
+function syntaxError(path, lang, code, module = false) {
   if (lang === 'js') {
-    try { new AsyncFunction(code); return null; } catch (e) { return e.message; }
+    try { module ? new Function('module', 'exports', code) : new AsyncFunction(code); return null; } catch (e) { return e.message; }
   }
   if (!luac) return process.env.CI ? 'no luac to check Lua syntax with' : null;
   try { execFileSync(luac, ['-p', path], { stdio: 'pipe' }); return null; } catch (e) {
@@ -37,8 +38,8 @@ function syntaxError(path, lang, code) {
   }
 }
 
-/** An issue as check.mjs prints it: its line, then its words in one line. */
-const said = (x) => `line ${x.line}: ${oneLine(x)}`;
+/** An issue as check.mjs prints it: its line, with its module's name when it is in one, then its words in one line. */
+const said = (x) => `${x.file ? `${x.file}:` : 'line '}${x.line}: ${oneLine(x)}`;
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
@@ -68,6 +69,33 @@ function checkPack(dir, code) {
   return { problems, warnings, entries, web };
 }
 
+/** The modules of the plugin [dir], in its modules folder: what is wrong with the files, their texts by name, and their entries in the list. */
+function readModules(dir, lang) {
+  const folder = `scripts/${dir}/modules`;
+  const problems = [];
+  const texts = {};
+  const entries = (existsSync(folder) ? readdirSync(folder).sort() : []).flatMap((f) => {
+    const at = `modules/${f}`;
+    if (!/^[a-z0-9][a-z0-9-]{0,39}\.(lua|js)$/.test(f)) {
+      problems.push(`${at}: only .lua or .js files go there, named with small letters, digits and -, at most 40`);
+      return [];
+    }
+    if (!f.endsWith(`.${lang}`)) {
+      problems.push(`${at}: a module is in its plugin's language, ${lang === 'js' ? 'JavaScript' : 'Lua'}`);
+      return [];
+    }
+    const bytes = readFileSync(join(folder, f));
+    const text = bytes.toString('utf8');
+    if (!Buffer.from(text, 'utf8').equals(bytes)) problems.push(`${at}: not UTF-8 text`);
+    if (!bytes.length) problems.push(`${at}: it is empty`);
+    const syntax = syntaxError(join(folder, f), lang, text, true);
+    if (syntax) problems.push(`${at}: syntax: ${syntax}`);
+    texts[f.slice(0, -lang.length - 1)] = text;
+    return [{ name: f, path: `${folder}/${f}`, size: bytes.length, sha256: sha256(bytes) }];
+  });
+  return { problems, texts, entries };
+}
+
 function check(dir) {
   const problems = [];
   const files = readdirSync(join('scripts', dir)).filter((f) => /\.(lua|js)$/.test(f));
@@ -84,9 +112,10 @@ function check(dir) {
   const code = bytes.toString('utf8');
 
   // What Kolahal's editor would say, and what the library asks for besides (rules.mjs).
-  const { kolahal, library, header } = checkScript({ name: dir, code, lang, api: API[lang] });
-  const all = [...kolahal, ...library].sort((a, b) => a.line - b.line);
-  problems.push(...all.filter((x) => x.level === 'error').map(said));
+  const modules = readModules(dir, lang);
+  const { kolahal, library, header } = checkScript({ name: dir, code, lang, api: API[lang], modules: modules.texts });
+  const all = [...kolahal, ...library].sort(byPlace);
+  problems.push(...modules.problems, ...all.filter((x) => x.level === 'error').map(said));
   const warnings = all.filter((x) => x.level === 'warning').map(said);
   const syntax = syntaxError(path, lang, code);
   if (syntax) problems.push(`syntax: ${syntax}`);
@@ -120,6 +149,8 @@ function check(dir) {
       // The files it brings. A Kolahal before 1.15.0 doesn't read them, and doesn't install the plugin (@requires).
       ...(pack.entries.length ? { shaders: pack.entries } : {}),
       ...(pack.web.length ? { web: pack.web } : {}),
+      // Its other code files, which a Kolahal before 1.17.0 doesn't know, in the same way.
+      ...(modules.entries.length ? { modules: modules.entries } : {}),
     },
   };
 }
@@ -210,7 +241,7 @@ if (out > 0) {
   for (const e of entries) {
     mkdirSync(join(site, 'scripts', e.name), { recursive: true });
     copyFileSync(e.path, join(site, e.path));
-    for (const s of [...(e.shaders ?? []), ...(e.web ?? [])]) {
+    for (const s of [...(e.shaders ?? []), ...(e.web ?? []), ...(e.modules ?? [])]) {
       mkdirSync(dirname(join(site, s.path)), { recursive: true });
       copyFileSync(s.path, join(site, s.path));
     }

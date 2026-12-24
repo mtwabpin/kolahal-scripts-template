@@ -72,9 +72,9 @@ async function keepLive(version, into) {
     if (!res.ok) return false;
     const text = await res.text();
     const index = JSON.parse(text);
-    const files = [...(index.scripts ?? []).flatMap((e) => [e, ...(e.shaders ?? []), ...(e.web ?? [])]), ...(index.shaders ?? [])];
+    const files = [...(index.scripts ?? []).flatMap((e) => [e, ...(e.shaders ?? []), ...(e.web ?? []), ...(e.modules ?? [])]), ...(index.shaders ?? [])];
     for (const e of files) {
-      if (!/^(scripts|shaders)\/[a-z0-9_-]+\/(shaders\/|web\/)?[a-z0-9_-]+\.(lua|js|agsl|html|css|svg)$/.test(e.path ?? '')) return false;
+      if (!/^(scripts|shaders)\/[a-z0-9_-]+\/(shaders\/|web\/|modules\/)?[a-z0-9_-]+\.(lua|js|agsl|html|css|svg)$/.test(e.path ?? '')) return false;
       const got = await fetch(base + e.path);
       if (!got.ok) return false;
       const bytes = Buffer.from(await got.arrayBuffer());
