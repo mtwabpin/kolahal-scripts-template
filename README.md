@@ -52,6 +52,10 @@ Shaders (Kolahal 0.5.17 or newer) go in `shaders/<name>/<name>.agsl`, with a ful
 [header](https://mtwabpin.github.io/kolahal/scripting/shaders/#the-header), and are checked and published
 the same way.
 
+Get plugins can show pictures of a plugin before it is installed (Kolahal 1.19.0 or newer). They are optional:
+WebP files in `scripts/<name>/pictures/`, which Kolahal makes on the phone, or `node tools/pictures.mjs <name>`
+from a computer. [Pictures of a plugin](https://mtwabpin.github.io/kolahal/scripting/pictures/) says how.
+
 `scripts/hello` and `scripts/hello-js` are examples, so there is something to publish at first.
 Delete them when you have plugins of your own.
 
@@ -78,10 +82,10 @@ that isn't released yet can wait there, checked by that branch's own `tools/chec
 
 ## Keeping the checker current
 
-`tools/check.mjs`, the rules it checks by (`tools/rules.mjs`), the API's names it checks calls against
-(`tools/api-names.json`) and `tools/site.mjs` are copies of kolahal-scripts' own, the files that check its
+`tools/check.mjs`, the rules it checks by (`tools/rules.mjs` and `tools/picture-rules.mjs`), the API's names it checks calls against
+(`tools/api-names.json`), `tools/site.mjs`, `tools/pictures.mjs` and `tools/zip.mjs` are copies of kolahal-scripts' own, the files that check its
 plugins and Kolahal's website's Script check. The workflow is too, with one step more: `tools/current.sh`
-compares those three files with kolahal-scripts' and writes a warning when they differ. When it does, or a
+compares the check and the files it reads with kolahal-scripts' and writes a warning when they differ. When it does, or a
 new Kolahal adds a directive or an access item, take the newer files from the `tools/` folder of
 [kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts): from `main` for the Kolahal that is
 released, or from the branch of the version it is for, such as `0.5.17`.

@@ -15,7 +15,7 @@ branch=${GITHUB_BASE_REF:-${GITHUB_REF_NAME:-$(git branch --show-current 2>/dev/
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-for f in check.mjs rules.mjs api-names.json; do
+for f in check.mjs rules.mjs picture-rules.mjs api-names.json; do
   if ! curl -fsSL --max-time 15 "https://raw.githubusercontent.com/mtwabpin/kolahal-scripts/$branch/tools/$f" -o "$tmp/$f"; then
     echo "kolahal-scripts' tools/$f ($branch) couldn't be read, so it wasn't compared"
     continue

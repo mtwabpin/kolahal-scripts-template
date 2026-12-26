@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Checks every script in scripts/ and every shader in shaders/, the way a pull request is checked. With
 // `--out <dir>` it also writes what Kolahal reads from GitHub Pages: <dir>/index.json,
-// <dir>/scripts/<name>/<file> with the files it brings, and <dir>/shaders/<name>/<name>.agsl.
+// <dir>/scripts/<name>/<file> with the files it brings and its pictures, and <dir>/shaders/<name>/<name>.agsl.
 //
 //   node tools/check.mjs            check only
 //   node tools/check.mjs --out _site
@@ -16,6 +16,7 @@ import { dirname, join } from 'node:path';
 // The rules themselves are in rules.mjs, which Kolahal's website runs too: this file reads the files, checks
 // their syntax, and writes what is published.
 import { NAME, RESERVED, byPlace, checkScript, checkShader, normalizeTime, oneLine, packIssues, parseInterval, value } from './rules.mjs';
+import { checkPictures } from './picture-rules.mjs';
 
 // The API's names in each language, as Kolahal's website keeps them (site/src/data/api-names.json in the app's
 // repository, copied here for this branch's Kolahal): a call that isn't in the API, such as http.gte, is an error.
@@ -96,6 +97,21 @@ function readModules(dir, lang) {
   return { problems, texts, entries };
 }
 
+/** The pictures of the plugin [dir], in its pictures folder: what is wrong with the files there, and their entries in the list. */
+function readPictures(dir) {
+  const folder = `scripts/${dir}/pictures`;
+  if (!existsSync(folder)) return { problems: [], entries: [] };
+  if (!statSync(folder).isDirectory()) return { problems: ['pictures: it has to be a folder. Put the pictures in it'], entries: [] };
+  const names = readdirSync(folder).sort();
+  const inner = names.filter((f) => statSync(join(folder, f)).isDirectory());
+  const files = Object.fromEntries(names.filter((f) => !inner.includes(f)).map((f) => [f, readFileSync(join(folder, f))]));
+  const { problems, pictures } = checkPictures(files);
+  problems.push(...inner.map((f) => `pictures/${f}: no folder goes there. Take it away`));
+  const entries = pictures.map(({ name, width, height }) =>
+    ({ name, path: `${folder}/${name}`, size: files[name].length, sha256: sha256(files[name]), width, height }));
+  return { problems, entries };
+}
+
 function check(dir) {
   const problems = [];
   const files = readdirSync(join('scripts', dir)).filter((f) => /\.(lua|js)$/.test(f));
@@ -122,6 +138,8 @@ function check(dir) {
   const pack = checkPack(dir, code);
   problems.push(...pack.problems);
   warnings.push(...pack.warnings);
+  const pictures = readPictures(dir);
+  problems.push(...pictures.problems);
 
   const every = value(code, 'every');
   return {
@@ -151,6 +169,8 @@ function check(dir) {
       ...(pack.web.length ? { web: pack.web } : {}),
       // Its other code files, which a Kolahal before 1.17.0 doesn't know, in the same way.
       ...(modules.entries.length ? { modules: modules.entries } : {}),
+      // What Get plugins shows of it. A Kolahal before 1.19.0 doesn't read them.
+      ...(pictures.entries.length ? { pictures: pictures.entries } : {}),
     },
   };
 }
@@ -241,7 +261,7 @@ if (out > 0) {
   for (const e of entries) {
     mkdirSync(join(site, 'scripts', e.name), { recursive: true });
     copyFileSync(e.path, join(site, e.path));
-    for (const s of [...(e.shaders ?? []), ...(e.web ?? []), ...(e.modules ?? [])]) {
+    for (const s of [...(e.shaders ?? []), ...(e.web ?? []), ...(e.modules ?? []), ...(e.pictures ?? [])]) {
       mkdirSync(dirname(join(site, s.path)), { recursive: true });
       copyFileSync(s.path, join(site, s.path));
     }
