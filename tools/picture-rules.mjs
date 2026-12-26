@@ -106,7 +106,7 @@ const SAMPLE_KEYS = {
   forms: [(v) => Array.isArray(v) && v.every((f) => isObject(f) && isText(f.args) && isObject(f.form) && Object.keys(f).length === 2),
     'a list of filled forms, each {"args": "words", "form": {"field": "value"}}'],
   commands: [texts, 'a list of what is typed after the plugin\'s name, such as ["add Floss"]'],
-  pages: [texts, 'a list of the words each page is opened with, such as ["", "stats"]'],
+  pages: [(v) => texts(v) && v.length <= KINDS.page, `a list of the words each page is opened with, ${KINDS.page} at most, such as ["", "stats"]`],
   command: [(v) => isLine(v) || (Array.isArray(v) && v.length >= 1 && v.length <= KINDS.command && v.every(isLine)),
     `a typed line, or a list of 1 or ${KINDS.command} of them`],
   widgets: [(v) => Array.isArray(v) && v.length >= 1 && v.length <= 2 && v.every((s) => WIDGET_SIZES.includes(s)),

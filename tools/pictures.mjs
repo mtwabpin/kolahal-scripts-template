@@ -213,7 +213,8 @@ async function picture({ folder, name }, { adb, app, asIs, yes, limits, say }) {
   const zip = asIs ? null : writeZip(filesOf({ folder, name }));
   // A run from before can have left its end here, which isn't this one's.
   const before = (await readStatus()).text;
-  if (zip) refuse(await adb(['exec-in', 'content', 'write', '--uri', uri(`in/${name}.zip`)], zip), 'take the plugin');
+  // Not exec-in, which doesn't wait for the phone to have the file: a Kolahal that is open looked for it too early.
+  if (zip) refuse(await adb(['shell', '-T', 'content', 'write', '--uri', uri(`in/${name}.zip`)], zip), 'take the plugin');
   refuse(await adb(['shell', 'am', 'start', '-W', '-n', `${app}/${SCREEN}`, '--es', 'plugin', name,
     ...(asIs ? [] : ['--ez', 'sample', 'true']), ...(yes ? ['--ez', 'yes', 'true'] : [])]), 'open the screen for pictures');
 
