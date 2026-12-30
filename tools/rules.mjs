@@ -144,21 +144,21 @@ const MAX_INTERVAL = 7 * 24 * 60;
 // ---- what the library asks for ------------------------------------------------------------------------
 
 export const NAME = /^[a-z0-9_-]{1,40}$/;
-// As Kolahal 1.19.0's CommandCatalog.RESERVED_NAMES: the built-in commands and their other names. Kolahal
+// As Kolahal 1.23.0's CommandCatalog.RESERVED_NAMES: the built-in commands and their other names. Kolahal
 // doesn't install a script of one of these names. t (Termux) isn't one: it is a command only once it is
 // turned on, and until then a plugin may have the name. Each version branch has the list of its Kolahal.
 export const RESERVED = [
   '=', '?', 'activity', 'agenda', 'alarm', 'alarms', 'alias', 'allow', 'api', 'apps', 'backup', 'bluetooth', 'boot',
   'brightness', 'bt', 'cal', 'call', 'calls', 'clear', 'clock', 'cls', 'config', 'contact', 'contacts', 'crashes',
   'data', 'date', 'decode', 'dial', 'dnd', 'echo', 'edit', 'fastfetch', 'fav', 'favs', 'feed', 'feeds', 'fetch',
-  'font', 'fresh', 'g', 'gui', 'help', 'hide', 'history', 'home', 'info', 'installs', 'js', 'launch', 'lock', 'log',
+  'follow', 'font', 'fresh', 'g', 'gui', 'help', 'hide', 'history', 'home', 'info', 'installs', 'js', 'launch', 'lock', 'log',
   'ls', 'lua', 'map', 'maps', 'matrix', 'media', 'mp', 'mute', 'neofetch', 'next', 'nfc', 'note', 'notes',
   'notifications', 'notifs', 'open', 'pin', 'pins', 'pipes', 'play', 'plugin', 'plugins', 'prefs', 'prev', 'private',
   'reboot', 'remind', 'reminders', 'rename', 'restart', 'ring', 'rotate', 'rss', 'scramble', 'screen-timeout',
   'screentime', 'script', 'scripts', 'search', 'set', 'settings', 'setup', 'shade', 'shader', 'shaders', 'shortcuts',
   'skill.md', 'sl', 'sms', 'source', 'status', 'stopwatch', 'storage', 'store', 'system', 'text', 'theme', 'time',
-  'timer', 'todo', 'toggles', 'top', 'torch', 'tour', 'tts', 'tty', 'unalias', 'unfav', 'unhide', 'uninstall',
-  'unlocks', 'unmute', 'unpin', 'update', 'updates', 'url', 'usage', 'vol', 'volume', 'wallpaper', 'web', 'widget',
+  'timer', 'todo', 'toggles', 'top', 'torch', 'tour', 'tts', 'tty', 'unalias', 'unfav', 'unfollow', 'unhide', 'uninstall',
+  'unlocks', 'unmute', 'unpin', 'update', 'updates', 'url', 'usage', 'vol', 'volume', 'wallpaper', 'web', 'when', 'widget',
   'widgets', 'wifi', 'wiki', 'work', 'youtube', 'yt',
 ];
 const VERSION = /^\d+(\.\d+){0,2}$/;
@@ -255,6 +255,7 @@ const SINCE = {
   mono: '1.15.0', // fmt.mono
   vpn: '1.15.0', // device.vpn, @on vpn
   pager: '1.15.0', // a page's pager
+  main: '1.24.0', // a page button's main
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
   events: '1.17.0', // @on battery and the others of EVENTS_NEW: an older Kolahal doesn't know them, and never runs the plugin on them
   modules: '1.17.0', // @modules, require: an older Kolahal runs the main file without them, and stops at require
@@ -350,6 +351,8 @@ const TAP_PAGE = new RegExp(`${NOT_DECLARED}page["']?\\s*[:=]\\s*["'\`]\\s*plugi
 // 'pager'". Kolahal takes the word in any case, with spaces around it. `p.pager = …` counts too.
 const PAGE_PAGER = /(?<!\b(?:local|const|let|var)\s{1,60})(?<![\w$])["']?pager["']?\s*[:=](?!=)(?:\s*["'`]([^"'`\n]*)["'`])?/g;
 const PAGERS = ['arrows', 'names'];
+// A page button's main, Kolahal 1.24.0: the wide one. An older Kolahal refuses the page: "no field 'main'".
+const BUTTON_MAIN = new RegExp(`${NOT_DECLARED}main["']?\\s*[:=](?!=)\\s*true\\b`);
 // Kolahal 0.5.38 too: page.log, and the time words fmt.clock, fmt.day, fmt.ago and fmt.duration. An older Kolahal
 // has none of them, so the run stops with an error, in a plugin without a page too.
 const PAGE_LOG = /(?<![.\w])page\s*\.\s*log\b/;
@@ -1705,6 +1708,8 @@ function libraryIssues(name, code, lang, modules = {}) {
     const word = m[1] === undefined ? null : textIn(m);
     if (word !== null && !PAGERS.includes(word.trim().toLowerCase())) add(lineAt(body, m.index), `pager must be ${PAGERS.join(' or ')}, not '${word}'`);
   }
+  const main = pageShow || pageLog ? firstHit(BUTTON_MAIN) : 0;
+  if (main) needs(main, 'A page\'s button is its main one', SINCE.main);
   const timeWord = TIME_WORDS.exec(body);
   if (timeWord) needs(lineAt(body, timeWord.index), `It calls fmt.${timeWord[1]}`, SINCE.pages);
 
