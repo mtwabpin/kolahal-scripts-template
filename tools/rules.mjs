@@ -66,6 +66,11 @@ export const NEEDS = [
   ['wallpaper', /(?<![.\w])wallpaper\s*\.\s*set\b/],
   ['add', /(?<![.\w])(todos|notes|reminders)\s*\.\s*add\b/],
 ];
+// The most seconds a sleep takes, and a call of it with a plain number, the only one that can be told from the code to be
+// too long: `sleep(300)` is from before Kolahal 1.25.0, when it took milliseconds.
+const SLEEP_MAX = 5;
+const SLEEP_CALL = /(?<![.:\w$])sleep\s*\(\s*((?:\d[\d_]*(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*\)/g;
+const OWN_SLEEP = /\b(?:local|let|const|var|function)\s+sleep\b/;
 // As Kolahal's ScriptAccess.label: what the access switches are called, and on its page `header`, a status line's, and
 // `notify`, for a script that posts notifications.
 export const ACCESS_LABELS = {
@@ -144,19 +149,19 @@ const MAX_INTERVAL = 7 * 24 * 60;
 // ---- what the library asks for ------------------------------------------------------------------------
 
 export const NAME = /^[a-z0-9_-]{1,40}$/;
-// As Kolahal 1.23.0's CommandCatalog.RESERVED_NAMES: the built-in commands and their other names. Kolahal
+// As Kolahal 1.25.0's CommandCatalog.RESERVED_NAMES: the built-in commands and their other names. Kolahal
 // doesn't install a script of one of these names. t (Termux) isn't one: it is a command only once it is
 // turned on, and until then a plugin may have the name. Each version branch has the list of its Kolahal.
 export const RESERVED = [
-  '=', '?', 'activity', 'agenda', 'alarm', 'alarms', 'alias', 'allow', 'api', 'apps', 'backup', 'bluetooth', 'boot',
-  'brightness', 'bt', 'cal', 'call', 'calls', 'clear', 'clock', 'cls', 'config', 'contact', 'contacts', 'crashes',
+  '=', '?', 'activity', 'agenda', 'alarm', 'alarms', 'alias', 'allow', 'api', 'apps', 'backup', 'bluetooth',
+  'brightness', 'bt', 'cal', 'call', 'calls', 'clear', 'cls', 'config', 'contact', 'contacts', 'crashes',
   'data', 'date', 'decode', 'dial', 'dnd', 'echo', 'edit', 'fastfetch', 'fav', 'favs', 'feed', 'feeds', 'fetch',
   'follow', 'font', 'fresh', 'g', 'gui', 'help', 'hide', 'history', 'home', 'info', 'installs', 'js', 'launch', 'lock', 'log',
-  'ls', 'lua', 'map', 'maps', 'matrix', 'media', 'mp', 'mute', 'neofetch', 'next', 'nfc', 'note', 'notes',
-  'notifications', 'notifs', 'open', 'pin', 'pins', 'pipes', 'play', 'plugin', 'plugins', 'prefs', 'prev', 'private',
+  'ls', 'lua', 'map', 'maps', 'media', 'mp', 'mute', 'neofetch', 'next', 'nfc', 'note', 'notes',
+  'notifications', 'notifs', 'open', 'pin', 'pins', 'play', 'plugin', 'plugins', 'prefs', 'prev', 'private',
   'reboot', 'remind', 'reminders', 'rename', 'restart', 'ring', 'rotate', 'rss', 'scramble', 'screen-timeout',
   'screentime', 'script', 'scripts', 'search', 'set', 'settings', 'setup', 'shade', 'shader', 'shaders', 'shortcuts',
-  'skill.md', 'sl', 'sms', 'source', 'status', 'stopwatch', 'storage', 'store', 'system', 'text', 'theme', 'time',
+  'skill.md', 'sms', 'status', 'stopwatch', 'storage', 'store', 'system', 'text', 'theme', 'time',
   'timer', 'todo', 'toggles', 'top', 'torch', 'tour', 'tts', 'tty', 'unalias', 'unfav', 'unfollow', 'unhide', 'uninstall',
   'unlocks', 'unmute', 'unpin', 'update', 'updates', 'url', 'usage', 'vol', 'volume', 'wallpaper', 'web', 'when', 'widget',
   'widgets', 'wifi', 'wiki', 'work', 'youtube', 'yt',
@@ -1226,6 +1231,12 @@ function codeIssues(code, lang, api, uses) {
     if (uses.includes(use)) continue;
     const hit = call.exec(body);
     if (hit) add(lineAt(body, hit.index), `${hit[0].replace(/\s/g, '')} needs a \`${comment} @uses ${use}\` line`);
+  }
+  // A plugin that makes a sleep of its own counts as it likes.
+  if (!OWN_SLEEP.test(body)) {
+    for (const hit of body.matchAll(SLEEP_CALL)) {
+      if (Number(hit[1].replaceAll('_', '')) > SLEEP_MAX) add(lineAt(body, hit.index), `sleep takes seconds, up to ${SLEEP_MAX}: sleep(0.3) waits 300 ms`);
+    }
   }
   if (!uses.includes('files')) {
     for (const [index, what] of namedFiles(code, lang)) add(lineAt(code, index), `${what} needs a \`${comment} @uses files\` line`);
