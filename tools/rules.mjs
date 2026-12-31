@@ -75,7 +75,7 @@ const OWN_SLEEP = /\b(?:local|let|const|var|function)\s+sleep\b/;
 // `notify`, for a script that posts notifications.
 export const ACCESS_LABELS = {
   internet: 'Internet', header: 'Pinned at the top', notify: 'Post notifications', notifications: 'Your notifications', apps: 'Your app list', clipboard: 'Clipboard',
-  commands: 'Run commands', dnd: 'Do Not Disturb', work: 'Work profile', todos: 'Your to-dos', notes: 'Your notes',
+  commands: 'Run commands', dnd: 'Do Not Disturb', work: 'Work profile', todos: 'Your todos', notes: 'Your notes',
   reminders: 'Your reminders', calendar: 'Your calendar', feeds: 'Your feeds', usage: 'Your app usage',
   tty: 'Full screen', effects: 'Effects', termux: 'Run commands in Termux', backup: 'Your full backup',
   schedule: 'Choose when it runs', files: 'A folder for its files', wallpaper: 'Change your wallpaper', add: 'Add todos, notes and reminders',
@@ -83,7 +83,7 @@ export const ACCESS_LABELS = {
 // As Kolahal's ScriptAccess.PRIVATE: what an access lets a script read about you, in its order. With the internet it can
 // send that away, and Kolahal warns of the two together ([privateWarning]).
 export const PRIVATE = {
-  notifications: 'notifications', clipboard: 'clipboard', apps: 'app list', work: 'work profile status', todos: 'to-dos',
+  notifications: 'notifications', clipboard: 'clipboard', apps: 'app list', work: 'work profile status', todos: 'todos',
   notes: 'notes', reminders: 'reminders', calendar: 'calendar', feeds: 'feeds', usage: 'app usage', termux: 'Termux files',
   backup: 'full backup', files: 'files in its folder',
 };
@@ -261,6 +261,7 @@ const SINCE = {
   vpn: '1.15.0', // device.vpn, @on vpn
   pager: '1.15.0', // a page's pager
   main: '1.24.0', // a page button's main
+  pictureText: '1.26.0', // shader.picture's text and tall: an older Kolahal stops at it with "no field 'text'"
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
   events: '1.17.0', // @on battery and the others of EVENTS_NEW: an older Kolahal doesn't know them, and never runs the plugin on them
   modules: '1.17.0', // @modules, require: an older Kolahal runs the main file without them, and stops at require
@@ -407,7 +408,7 @@ const FLOATS = {
 export const SHADER_COLORS = ['bg', 'surface', 'fg', 'dim', 'accent', 'error', 'warn', 'good', 'info', 'link'];
 export const UNIFORMS = {
   resolution: 2, cell: 2, grid: 2, origin: 2, time: 1, touch: 2, touchAge: 1, dark: 1, date: 4, tilt: 2,
-  pressed: 1, battery: 1, charging: 1, progress: 1, wallpaper: 1, corner: 1, cutout: 4, seed: 1,
+  pressed: 1, battery: 1, charging: 1, progress: 1, wallpaper: 1, corner: 1, cutout: 4, seed: 1, turn: 2,
   ...Object.fromEntries(SHADER_COLORS.map((c) => [c, 4])),
 };
 const SHADER_REQUIRED = [['name', 'title'], ['description', 'desc'], ['author'], ['version'], ['license'], ['requires']];
@@ -446,6 +447,9 @@ const STILL_MAX = 120;
 const IMAGE_LINE = /^([A-Za-z_]\w*)(?:\s+(.*))?$/;
 const IMAGE_REQUIRED = /(?:^|\s)required$/i;
 const IMAGE_SINCE = '1.4.0';
+// As Kolahal's ShaderTurn: `uniform float2 turn;`, how far a finger turned the shader over the whole screen. An older Kolahal
+// doesn't set it: it stays 0, 0, so the shader is drawn, and a finger doesn't turn it.
+const TURN_SINCE = '1.27.0';
 // As Kolahal's ShaderMeta: `// @data electrons 8`, numbers a plugin gives a shader, read as `uniform float electrons[8];`.
 const DATA_LINE = /^([A-Za-z_]\w{0,39})\s+(\d{1,4})$/;
 const DATA_MAX = 4;
@@ -1333,6 +1337,12 @@ function wallpaperHome(body, lang) {
   return null;
 }
 
+/** Where [body] calls shader.picture with a `text` or `tall` of its own, or null. Options in a variable aren't seen. */
+function pictureText(body, lang) {
+  const gives = lang === 'js' ? /[{,]\s*(?:["']?(?:text|tall)["']?\s*:|(?:text|tall)\s*[,}])/ : /[{,;]\s*(?:text|tall)\s*=(?!=)/;
+  return callArguments(body, /(?<![.\w])shader\s*\.\s*picture\s*[({]/g).find(({ text }) => gives.test(ownFields(text)))?.index ?? null;
+}
+
 /** The strings of [code], as written with their marks. */
 function stringsOf(code, lang) {
   const out = [];
@@ -1559,6 +1569,8 @@ function libraryIssues(name, code, lang, modules = {}) {
   if (uses.includes('wallpaper')) needs(lineOf(code, 'uses'), 'It uses wallpaper', SINCE.wallpaper);
   const home = wallpaperHome(body, lang);
   if (home !== null) needs(lineAt(body, home), 'It calls wallpaper.set with home', SINCE.wallpaperHome);
+  const passage = pictureText(body, lang);
+  if (passage !== null) needs(lineAt(body, passage), 'It gives shader.picture a text', SINCE.pictureText);
   if (uses.includes('add')) needs(lineOf(code, 'uses'), 'It uses add', SINCE.add);
   // The files it brings. Whether they are there is [packIssues]' to say: a plugin alone has none to look at.
   for (const [line, what, max] of [['shaders', 'shaders', PACK_MAX], ['web', 'files', WEB_MAX]]) {
@@ -2150,6 +2162,9 @@ function shaderLibraryIssues(name, code, pack) {
   const header = shaderHeader(code);
   if (header.data.length && requires && VERSION.test(requires) && older(requires, SINCE.pack)) {
     add(tags.get('requires').line, `It has an @data line, so it needs \`// @requires ${SINCE.pack}\` or newer`);
+  }
+  if (requires && VERSION.test(requires) && older(requires, TURN_SINCE) && header.uniforms.some((u) => u.name === 'turn')) {
+    add(tags.get('requires').line, `It reads turn, so it needs \`// @requires ${TURN_SINCE}\` or newer\nKolahal before ${TURN_SINCE} draws it, but a finger doesn't turn it`);
   }
   linesOf(code).forEach((l, i) => {
     const m = /^\s*\/\/\s*@([A-Za-z]+)\b[ \t]*(.*)$/.exec(l);
