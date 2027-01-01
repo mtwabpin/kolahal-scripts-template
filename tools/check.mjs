@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Checks every script in scripts/ and every shader in shaders/, the way a pull request is checked. With
 // `--out <dir>` it also writes what Kolahal reads from GitHub Pages: <dir>/index.json,
-// <dir>/scripts/<name>/<file> with the files it brings and its pictures, and <dir>/shaders/<name>/<name>.agsl.
+// <dir>/scripts/<name>/<file> with the files it brings, its data files and its pictures, and <dir>/shaders/<name>/<name>.agsl.
 //
 //   node tools/check.mjs            check only
 //   node tools/check.mjs --out _site
@@ -10,12 +10,12 @@
 // scripts are only checked for syntax on GitHub. Shaders are not compiled: Android has the compiler.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, copyFileSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 // The rules themselves are in rules.mjs, which Kolahal's website runs too: this file reads the files, checks
 // their syntax, and writes what is published.
-import { NAME, RESERVED, byPlace, checkScript, checkShader, normalizeTime, oneLine, packIssues, parseInterval, value } from './rules.mjs';
+import { DATA_FILE_BYTES, NAME, RESERVED, byPlace, checkScript, checkShader, normalizeTime, oneLine, packIssues, parseInterval, value } from './rules.mjs';
 import { checkPictures } from './picture-rules.mjs';
 
 // The API's names in each language, as Kolahal's website keeps them (site/src/data/api-names.json in the app's
@@ -44,7 +44,73 @@ const said = (x) => `${x.file ? `${x.file}:` : 'line '}${x.line}: ${oneLine(x)}`
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
-/** The files the plugin [dir] brings, in its shaders and web folders: what is wrong with them and [code]'s @shaders and @web lines, and their entries in the list. */
+/**
+ * One data file at [path], [size] bytes, read part by part as it may be large: its SHA-256, and what is wrong with it. A
+ * `.jsonl` file is checked line by line. A `.json` file is one value, which Kolahal reads as a list or an object.
+ */
+function readData(path, size) {
+  const hash = createHash('sha256');
+  const utf8 = new TextDecoder('utf-8', { fatal: true });
+  const lines = path.endsWith('.jsonl');
+  const file = openSync(path, 'r');
+  const buffer = Buffer.alloc(1024 * 1024);
+  let text = '';
+  let line = 0;
+  let problem = null;
+  const parse = (value, what) => {
+    try {
+      const v = JSON.parse(value);
+      if (!lines && (v === null || typeof v !== 'object')) problem ??= 'it has to be a list or an object';
+    } catch (e) {
+      problem ??= `${what}it isn't JSON: ${e.message}`;
+    }
+  };
+  try {
+    for (let at = 0; at < size;) {
+      const n = readSync(file, buffer, 0, buffer.length, at);
+      if (!n) break;
+      at += n;
+      hash.update(buffer.subarray(0, n));
+      if (problem) continue;
+      try {
+        text += utf8.decode(buffer.subarray(0, n), { stream: at < size });
+      } catch {
+        problem = 'not UTF-8 text';
+        continue;
+      }
+      if (!lines) continue;
+      const parts = text.split('\n');
+      text = parts.pop();
+      for (const p of parts) {
+        line++;
+        if (p.trim() && !problem) parse(p, `line ${line}: `);
+      }
+    }
+  } finally {
+    closeSync(file);
+  }
+  if (!problem && (!lines || text.trim())) parse(text, lines ? `line ${line + 1}: ` : '');
+  return { sha256: hash.digest('hex'), problem };
+}
+
+/** The data files of the plugin [dir], in its data folder, which its setup downloads: what is wrong with them, and their entries in the list. */
+function readDataFiles(dir) {
+  const folder = `scripts/${dir}/data`;
+  const problems = [];
+  const warnings = [];
+  const entries = (existsSync(folder) ? readdirSync(folder).sort() : []).map((name) => {
+    const path = `${folder}/${name}`;
+    const size = statSync(path).size;
+    // One that is too large is not read: packIssues says so.
+    const { sha256, problem } = size > 0 && size <= DATA_FILE_BYTES ? readData(path, size) : { sha256: null, problem: null };
+    if (problem) problems.push(`data/${name}: ${problem}`);
+    if (size > 50 * 1000 * 1000) warnings.push(`data/${name} is ${Math.round(size / 1e6)} MB: GitHub warns from 50 MB on`);
+    return { name, path, size, sha256 };
+  });
+  return { problems, warnings, entries };
+}
+
+/** The files the plugin [dir] brings, in its shaders, web and data folders: what is wrong with them and [code]'s @shaders, @web and @data lines, and their entries in the list. */
 function checkPack(dir, code) {
   const folder = `scripts/${dir}/shaders`;
   const names = existsSync(folder) ? readdirSync(folder).sort() : [];
@@ -65,9 +131,12 @@ function checkPack(dir, code) {
     if (!Buffer.from(bytes.toString('utf8'), 'utf8').equals(bytes)) problems.push(`web/${name}: not UTF-8 text`);
     return { name, path: `${site}/${name}`, size: bytes.length, sha256: sha256(bytes) };
   });
+  const data = readDataFiles(dir);
+  problems.push(...data.problems);
+  warnings.push(...data.warnings);
   const sizes = (list) => list.map((e) => ({ name: e.name, bytes: e.size }));
-  problems.push(...packIssues(code, sizes(entries), sizes(web)).map(said));
-  return { problems, warnings, entries, web };
+  problems.push(...packIssues(code, sizes(entries), sizes(web), sizes(data.entries)).map(said));
+  return { problems, warnings, entries, web, data: data.entries };
 }
 
 /** The modules of the plugin [dir], in its modules folder: what is wrong with the files, their texts by name, and their entries in the list. */
@@ -169,6 +238,8 @@ function check(dir) {
       ...(pack.web.length ? { web: pack.web } : {}),
       // Its other code files, which a Kolahal before 1.17.0 doesn't know, in the same way.
       ...(modules.entries.length ? { modules: modules.entries } : {}),
+      // What its setup downloads, which a Kolahal before 1.28.0 doesn't know, in the same way.
+      ...(pack.data.length ? { data: pack.data } : {}),
       // What Get plugins shows of it. A Kolahal before 1.19.0 doesn't read them.
       ...(pictures.entries.length ? { pictures: pictures.entries } : {}),
     },
@@ -261,7 +332,7 @@ if (out > 0) {
   for (const e of entries) {
     mkdirSync(join(site, 'scripts', e.name), { recursive: true });
     copyFileSync(e.path, join(site, e.path));
-    for (const s of [...(e.shaders ?? []), ...(e.web ?? []), ...(e.modules ?? []), ...(e.pictures ?? [])]) {
+    for (const s of [...(e.shaders ?? []), ...(e.web ?? []), ...(e.modules ?? []), ...(e.data ?? []), ...(e.pictures ?? [])]) {
       mkdirSync(dirname(join(site, s.path)), { recursive: true });
       copyFileSync(s.path, join(site, s.path));
     }

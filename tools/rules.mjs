@@ -34,7 +34,7 @@ export const EVENTS = ['unlock', 'charger', 'unplug', 'wifi', 'offline', 'vpn', 
 export const EVENTS_NEW = EVENTS.slice(EVENTS.indexOf('battery'));
 export const EVENTS_NEW_USES = { todo: 'todos', reminder: 'reminders' };
 // As Kolahal's ScriptCheck.DIRECTIVES: every `@` line a script's header may have, in its order.
-export const DIRECTIVES = ['command', 'desc', 'usage', 'on', 'uses', 'secret', 'option', 'title', 'author', 'version', 'tags', 'every', 'at', 'notify', 'requires', 'widget', 'page', 'shaders', 'web', 'modules', 'share', 'gives', 'icon', 'connects', 'service', 'terms', 'content'];
+export const DIRECTIVES = ['command', 'desc', 'usage', 'on', 'uses', 'secret', 'option', 'title', 'author', 'version', 'tags', 'every', 'at', 'notify', 'requires', 'widget', 'page', 'shaders', 'web', 'modules', 'data', 'setup', 'share', 'gives', 'icon', 'connects', 'service', 'terms', 'content'];
 // As Kolahal's ScriptCheck.SCREEN_REFUSES: a script with a screen of its own runs only when you start it.
 export const SCREEN_REFUSES = ['every', 'at', 'on', 'widget', 'share'];
 // As Kolahal's ScriptMeta.SHARES: what an @share line may take from another app's share menu.
@@ -87,7 +87,7 @@ export const PRIVATE = {
   notes: 'notes', reminders: 'reminders', calendar: 'calendar', feeds: 'feeds', usage: 'app usage', termux: 'Termux files',
   backup: 'full backup', files: 'files in its folder',
 };
-// As Kolahal's WidgetKind.forWidgets, in its order, and WidgetSize. A page has the kind web too, which no widget has.
+// As Kolahal's WidgetKind.forWidgets, in its order, and WidgetSize. A page has the kinds web and contents too, which no widget has.
 export const WIDGET_KINDS = ['stat', 'text', 'list', 'progress', 'chart', 'countdown', 'buttons', 'toggles', 'clock', 'agenda', 'image', 'versus', 'sky',
   'tiles', 'columns', 'table', 'code', 'terminal', 'choice', 'counter', 'share', 'trip', 'deck', 'shader'];
 export const WIDGET_SIZES = ['1x1', '2x1', '2x2', '4x1', '4x2', '4x4'];
@@ -130,15 +130,24 @@ export const WIDGET_SIZES_OF = {
 const GIVES_NAME = /^[a-z][a-z0-9_-]{0,19}$/;
 const GIVES_MAX = 8;
 // As Kolahal's PluginPack: the shaders a plugin brings, in its folder's shaders/ and named on its `@shaders` line, and its
-// web files, in web/ and on its `@web` line. At most so many, and so many bytes together; a file alone has MAX_BYTES.
+// web files, in web/ and on its `@web` line. At most so many shaders, and so many bytes together; a shader alone has
+// MAX_BYTES. Its web files have no limit in number: their sizes only keep a damaged list from filling the phone. Kolahal
+// before SINCE.webMore takes fewer and smaller ones (WEB_OLD), and doesn't install a plugin with more.
 const PACK_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const WEB_NAME = /^[a-z0-9][a-z0-9-]{0,39}\.(html|css|js|svg)$/;
 export const PACK_MAX = 8;
-export const WEB_MAX = 12;
 export const PACK_BYTES = 256 * 1024;
+export const WEB_FILE_BYTES = 1024 * 1024;
+export const WEB_BYTES = 16 * 1024 * 1024;
+const WEB_OLD = { files: 12, fileBytes: 64 * 1024, bytes: 256 * 1024 };
 // Its modules, in modules/ and on its `@modules` line: each as large as a script, and PACK_BYTES together. A module's name
 // is a shader's (PACK_NAME), without the ending.
 export const MODULES_MAX = 8;
+// As Kolahal's PluginDataFiles: a plugin's data files, in its folder's data/ and on its `@data` line. Its setup downloads them.
+const DATA_NAME = /^[a-z0-9][a-z0-9-]{0,39}\.(json|jsonl)$/;
+export const DATA_FILES_MAX = 20;
+export const DATA_FILE_BYTES = 64 * 1024 * 1024;
+export const DATA_BYTES = 256 * 1024 * 1024;
 // As Kolahal's WidgetIcons.isName, in shape only: an icon's name is lower-case letters, digits and _, perhaps with
 // .fill, at most 48 characters with it (MaterialSymbols.MAX_NAME). Whether the font has the name isn't checked:
 // its 4,000 names stay in the app, so `@icon sunn` passes here and Kolahal's editor points it out.
@@ -261,6 +270,9 @@ const SINCE = {
   vpn: '1.15.0', // device.vpn, @on vpn
   pager: '1.15.0', // a page's pager
   main: '1.24.0', // a page button's main
+  webMore: '1.28.0', // more or larger web files than WEB_OLD: an older Kolahal doesn't install the plugin
+  contents: '1.28.0', // a page's card of kind contents: an older Kolahal refuses the page with "no kind 'contents'"
+  back: '1.28.0', // a page's back, run as Back leads to it: an older Kolahal refuses the page with "no field 'back'"
   pictureText: '1.26.0', // shader.picture's text and tall: an older Kolahal stops at it with "no field 'text'"
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
   events: '1.17.0', // @on battery and the others of EVENTS_NEW: an older Kolahal doesn't know them, and never runs the plugin on them
@@ -268,6 +280,7 @@ const SINCE = {
   optionKinds: '1.18.0', // an option's [number], [date], [time] or [app]: an older Kolahal shows the brackets in its description
   chartHighlight: '1.17.0', // a chart's highlight, CHART_HIGHLIGHT: an older Kolahal refuses the field
   widgetKinds: '1.12.0', // the widget kinds of KINDS_NEW, and a countdown's since
+  setup: '1.28.0', // @data, @setup, db.load, db.read, setup.step: an older Kolahal has none of them
 };
 // Widgets of Kolahal 0.5.17: the versus and sky kinds, a progress widget's gauge, rings and stages, and a
 // stat's scene, each found in the code with its kind or field. A stat's `points` and a ring's `unit` and
@@ -359,6 +372,8 @@ const PAGE_PAGER = /(?<!\b(?:local|const|let|var)\s{1,60})(?<![\w$])["']?pager["
 const PAGERS = ['arrows', 'names'];
 // A page button's main, Kolahal 1.24.0: the wide one. An older Kolahal refuses the page: "no field 'main'".
 const BUTTON_MAIN = new RegExp(`${NOT_DECLARED}main["']?\\s*[:=](?!=)\\s*true\\b`);
+// A page's back, Kolahal 1.28.0: its run as Back leads to the page. An older Kolahal refuses the page: "no field 'back'".
+const PAGE_BACK = new RegExp(`${NOT_DECLARED}back["']?\\s*[:=](?!=)\\s*\\{`);
 // Kolahal 0.5.38 too: page.log, and the time words fmt.clock, fmt.day, fmt.ago and fmt.duration. An older Kolahal
 // has none of them, so the run stops with an error, in a plugin without a page too.
 const PAGE_LOG = /(?<![.\w])page\s*\.\s*log\b/;
@@ -984,6 +999,15 @@ const headerSize = (code) => {
 const modulesLines = (code) => every(code, 'modules').filter(({ line }) => line <= headerSize(code));
 /** As Kolahal's ScriptMeta.modules: the names of its modules, from its header's `@modules` lines. */
 const modulesOf = (code) => [...new Set(modulesLines(code).flatMap(({ rest }) => usesNames(rest)).filter((n) => PACK_NAME.test(n)))].slice(0, MODULES_MAX);
+/** As Kolahal's ScriptMeta.dataNames: the names of its data files, from its header's `@data` lines. A shader in a string may have an `@data` line of its own. */
+const dataOf = (code) => [...new Set(every(code, 'data').filter(({ line }) => line <= headerSize(code)).flatMap(({ rest }) => usesNames(rest)).filter((n) => DATA_NAME.test(n)))];
+/** As Kolahal's ScriptMeta.setupNumber: the number that the text after `@setup` says, 1 for none, or null. */
+const setupNumber = (rest) => (!rest.trim() ? 1 : /^\+?\d+$/.test(rest.trim()) && Number(rest) >= 1 && Number(rest) < 2 ** 31 ? Number(rest) : null);
+/** As Kolahal's ScriptMeta.setup: the number on its header's `@setup` line, or null without the line. */
+const setupOf = (code) => {
+  const line = every(code, 'setup').find(({ line }) => line <= headerSize(code));
+  return line ? setupNumber(line.rest) ?? 1 : null;
+};
 /** The texts of [modules], by name, that the main file [code] names: the others never run. */
 const ownModules = (code, modules = {}) => Object.fromEntries(modulesOf(code).filter((n) => Object.hasOwn(modules, n)).map((n) => [n, modules[n]]));
 /** The switches on a script's page in Kolahal, in its order, but for its events ([ACCESS_LABELS]). [reads]: [readsOf]'s. */
@@ -1055,15 +1079,25 @@ function widgetIssue(rest) {
   return null;
 }
 
+/**
+ * As Kolahal's ScriptCheck.firstText: the first argument of the call whose name ends at [at] of [code], when it is a plain text. Null for
+ * any other, which only the run knows: a variable, a template with ${…} in it, or a text joined with more.
+ */
+function firstText(code, at) {
+  const text = /\s*(?:\(\s*(["'`])([^"'`\\\n]*)\1(?=\s*[,)])|(["'`])([^"'`\\\n]*)\3)/y;
+  text.lastIndex = at;
+  const m = text.exec(code);
+  if (!m) return null;
+  const said = m[2] ?? m[4];
+  return (m[1] ?? m[3]) === '`' && said.includes('${') ? null : said;
+}
+
 /** As Kolahal's ScriptCheck.requires: each `require` in [code], as { line, name }, whose name is null when it isn't a text. */
 function requiresOf(code, lang) {
   const body = codeOnly(code, lang);
   if (/\b(?:local|let|const|var|function)\s+require\b/.test(body)) return [];
-  const text = /\s*\(?\s*(["'`])([^"'`\\\n]*)\1/y;
-  return [...body.matchAll(/(?<![.\w:$])require\b(?!\s*(?::|=(?!=)))/g)].slice(0, REQUIRES_MAX).map((m) => {
-    text.lastIndex = m.index + 'require'.length;
-    return { line: lineAt(body, m.index), name: text.exec(code)?.[2] ?? null };
-  });
+  return [...body.matchAll(/(?<![.\w:$])require\b(?!\s*(?::|=(?!=)))/g)].slice(0, REQUIRES_MAX)
+    .map((m) => ({ line: lineAt(body, m.index), name: firstText(code, m.index + 'require'.length) }));
 }
 
 /**
@@ -1094,6 +1128,31 @@ function modulesIssues(code, lang, modules) {
   return out;
 }
 
+/** A table of the plugin's own by the name of one of the API's, which has the functions it likes. */
+const hasOwn = (body, space) => new RegExp(`(?<![.\\w])${space}\\s*=[^=]`).test(body);
+
+/**
+ * As Kolahal's ScriptCheck.setupIssues: what the setup calls in [code], the main file [main] or its module [file], need of the
+ * main file's header: the `@setup` line, and each data file on the `@data` line.
+ */
+function setupIssues(main, code, lang, file) {
+  const out = [];
+  const add = (line, text) => out.push(...(file ? inModule(file, [issue(line, text, 'kolahal')]) : [issue(line, text, 'kolahal')]));
+  const body = codeOnly(code, lang);
+  const own = { db: hasOwn(body, 'db'), setup: hasOwn(body, 'setup') };
+  if (setupOf(main) === null) {
+    const call = [...body.matchAll(/(?<![.\w])(db\s*\.\s*load|setup\s*\.\s*step)\b/g)].find((m) => !own[m[0].split('.')[0].trim()]);
+    if (call) add(lineAt(body, call.index), `${call[0].replace(/\s/g, '')} needs a \`${lang === 'lua' ? '--' : '//'} @setup\` line`);
+  }
+  if (own.db) return out;
+  const named = dataOf(main).slice(0, DATA_FILES_MAX);
+  for (const m of [...body.matchAll(/(?<![.\w])db\s*\.\s*(load|read)\b/g)].slice(0, REQUIRES_MAX)) {
+    const name = firstText(code, m.index + m[0].length);
+    if (name !== null && !named.includes(name)) add(lineAt(body, m.index), `db.${m[1]}: '${name}' isn't on the @data line`);
+  }
+  return out;
+}
+
 /** [issues] without one said twice on its line, in the order of their lines. */
 function tidy(issues) {
   const seen = new Set();
@@ -1107,7 +1166,10 @@ function tidy(issues) {
  */
 function editorIssues(code, lang, api, modules) {
   const uses = usesOf(code);
-  const between = modulesIssues(code, lang, modules);
+  const between = [
+    ...modulesIssues(code, lang, modules), ...setupIssues(code, code, lang),
+    ...Object.entries(ownModules(code, modules)).flatMap(([file, text]) => setupIssues(code, text, lang, file)),
+  ];
   return [
     ...tidy([...headerIssues(code), ...between.filter((x) => !x.file), ...codeIssues(code, lang, api, uses)]),
     ...Object.entries(ownModules(code, modules)).flatMap(([file, text]) => tidy([
@@ -1192,6 +1254,19 @@ function headerIssues(code) {
       const bad = names.find((n) => !PACK_NAME.test(n));
       if (bad !== undefined) add(i + 1, `@modules ${bad} isn't a module's name: small letters, digits and -, at most 40, without its ending`);
     }
+    if (name === 'data') {
+      const names = usesNames(rest);
+      const bad = names.find((n) => !DATA_NAME.test(n));
+      // Below the header, a shader in a string may have an `@data` line of its own.
+      if (i >= headerSize(code)) {
+        if (names.some((n) => DATA_NAME.test(n))) add(i + 1, '@data counts only at the top, above the code');
+      } else if (!names.length) add(i + 1, '@data needs the names of its data files, such as words.json, birds.jsonl');
+      else if (bad !== undefined) add(i + 1, `@data ${bad} isn't a data file's name: small letters, digits and -, at most 40, then .json or .jsonl`);
+    }
+    if (name === 'setup') {
+      if (i >= headerSize(code)) add(i + 1, '@setup counts only at the top, above the code');
+      else if (setupNumber(rest) === null) add(i + 1, `@setup ${rest.trim()} isn't a number: @setup, or @setup 2 to set it up again`);
+    }
     if (name === 'gives') {
       const bad = usesNames(rest).find((g) => !GIVES_NAME.test(g));
       if (bad) add(i + 1, `@gives ${bad} isn't a name: small letters, digits, - and _, at most 20`);
@@ -1212,6 +1287,9 @@ function headerIssues(code) {
       add(i + 1, rest.trim() ? `@content ${rest.trim()} isn't a kind: ${CONTENT.join(', ')}` : `@content needs a kind: ${CONTENT.join(', ')}`);
     }
   });
+
+  const data = dataOf(code);
+  if (data.length > DATA_FILES_MAX) add(lineOf(code, 'data'), `@data names ${data.length} files: at most ${DATA_FILES_MAX}`);
 
   // A script with a screen of its own is a command only: these lines count for nothing in it.
   if (isScreen(code)) {
@@ -1573,14 +1651,18 @@ function libraryIssues(name, code, lang, modules = {}) {
   if (passage !== null) needs(lineAt(body, passage), 'It gives shader.picture a text', SINCE.pictureText);
   if (uses.includes('add')) needs(lineOf(code, 'uses'), 'It uses add', SINCE.add);
   // The files it brings. Whether they are there is [packIssues]' to say: a plugin alone has none to look at.
-  for (const [line, what, max] of [['shaders', 'shaders', PACK_MAX], ['web', 'files', WEB_MAX]]) {
+  for (const line of ['shaders', 'web']) {
     if (has(code, line)) needs(lineOf(code, line), `It has an @${line} line`, SINCE.pack);
     const brings = every(code, line).flatMap(({ rest }) => usesNames(rest));
-    if (new Set(brings).size > max) add(lineOf(code, line), `@${line} names ${new Set(brings).size} ${what}\nAt most ${max}`);
+    const count = new Set(brings).size;
+    if (line === 'shaders' && count > PACK_MAX) add(lineOf(code, line), `@${line} names ${count} shaders\nAt most ${PACK_MAX}`);
+    if (line === 'web' && count > WEB_OLD.files) needs(lineOf(code, line), `It brings ${count} web files, more than ${WEB_OLD.files}`, SINCE.webMore);
     const twice = brings.find((n, i) => brings.indexOf(n) !== i);
     if (twice) add(lineOf(code, line), `@${line} names ${twice} twice`);
   }
   if (has(code, 'modules')) needs(lineOf(code, 'modules'), 'It has an @modules line', SINCE.modules);
+  if (dataOf(code).length) needs(lineOf(code, 'data'), 'It has an @data line', SINCE.setup);
+  if (setupOf(code) !== null) needs(lineOf(code, 'setup'), 'It has an @setup line', SINCE.setup);
   const kindOf = every(code, 'option').map(({ line, rest }) => ({ line, option: optionLine(rest) })).find(({ option }) => option?.field);
   if (kindOf) needs(kindOf.line, `Its option ${kindOf.option.name} says what it takes in brackets`, SINCE.optionKinds);
   const requested = every(code, 'modules').flatMap(({ rest }) => usesNames(rest));
@@ -1592,6 +1674,8 @@ function libraryIssues(name, code, lang, modules = {}) {
   for (const { file, text } of own) out.push(...inModule(file, [...oddBreaks(text, 'library'), ...sizes(text, sizeOf(text), 'library')]));
   const webCard = firstHit(new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*web\\s*["'\`]`, 'i'));
   if (webCard) needs(webCard, 'It has a web card', SINCE.pack);
+  const contentsCard = firstHit(new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*contents\\s*["'\`]`, 'i'));
+  if (contentsCard) needs(contentsCard, 'It has a contents card', SINCE.contents);
   const shaderCard = firstHit(new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*shader\\s*["'\`]`, 'i'));
   const shaderLine = /^shader(\s|$)/i.test(every(code, 'widget')[0]?.rest.trim() ?? '') ? lineOf(code, 'widget') : null;
   if (shaderCard ?? shaderLine) needs(shaderCard ?? shaderLine, 'It has a shader card', SINCE.pack);
@@ -1704,6 +1788,8 @@ function libraryIssues(name, code, lang, modules = {}) {
   if (webOpen) needs(webOpen, 'It calls web.open', SINCE.webOpen);
   for (const [ns, names, version] of [
     ['db', 'query|exec|batch|transaction|size|export', SINCE.db],
+    ['db', 'load|read', SINCE.setup],
+    ['setup', 'step', SINCE.setup],
     ['backup', 'zip|files', SINCE.zip],
     ['files', 'zip', SINCE.zip],
     ['http', 'base64', SINCE.base64],
@@ -1733,6 +1819,8 @@ function libraryIssues(name, code, lang, modules = {}) {
   }
   const main = pageShow || pageLog ? firstHit(BUTTON_MAIN) : 0;
   if (main) needs(main, 'A page\'s button is its main one', SINCE.main);
+  const back = pageShow || pageLog ? firstHit(PAGE_BACK) : 0;
+  if (back) needs(back, 'It uses a page\'s back', SINCE.back);
   const timeWord = TIME_WORDS.exec(body);
   if (timeWord) needs(lineAt(body, timeWord.index), `It calls fmt.${timeWord[1]}`, SINCE.pages);
 
@@ -1840,6 +1928,8 @@ export function scriptHeader(code, modules) {
     shaders: [...new Set(every(code, 'shaders').flatMap(({ rest }) => usesNames(rest)).filter((n) => PACK_NAME.test(n)))],
     web: [...new Set(every(code, 'web').flatMap(({ rest }) => usesNames(rest)).filter((n) => WEB_NAME.test(n)))],
     modules: modulesOf(code),
+    data: dataOf(code).slice(0, DATA_FILES_MAX),
+    setup: setupOf(code),
     gives: [...new Set(every(code, 'gives').flatMap(({ rest }) => usesNames(rest)).filter((g) => GIVES_NAME.test(g)))].slice(0, GIVES_MAX),
   };
 }
@@ -1865,20 +1955,41 @@ export function checkScript({ name, code, lang, fileName, api, modules } = {}) {
 /**
  * What is wrong between a plugin's `@shaders` line and [files], the shaders in its folder's shaders/ as { name, bytes }, and
  * between its `@web` line and [web], the files in web/, whose names have their endings: each one named has its file, each
- * file is named, and together they aren't too large. Each shader itself is [checkShader]'s, with `pack`.
+ * file is named, and together they aren't too large. Web files larger than an older Kolahal takes need `@requires`, as more
+ * of them do ([libraryIssues]). Each shader itself is [checkShader]'s, with `pack`. The same between its `@data` line and
+ * [data], the files in data/, which may be much larger.
  */
-export function packIssues(code, files, web = []) {
+export function packIssues(code, files, web = [], data = []) {
   const out = [];
+  const together = (list) => list.reduce((n, f) => n + f.bytes, 0);
   const header = scriptHeader(code);
   for (const [line, list, ending, what] of [['shaders', files, '.agsl', 'shaders'], ['web', web, '', 'web files']]) {
     const add = (text) => out.push(issue(lineOf(code, line), text, 'library'));
     const named = header[line];
     for (const n of named) if (!list.some((f) => f.name === n)) add(`@${line} names ${n}, and there is no ${line}/${n}${ending}`);
     for (const f of list) if (!named.includes(f.name)) add(`${line}/${f.name}${ending} isn't on the plugin's @${line} line`);
-    const bytes = list.reduce((n, f) => n + f.bytes, 0);
-    if (bytes > PACK_BYTES) add(`The ${what} are ${bytes} bytes together\nThe library takes at most ${PACK_BYTES}`);
+    const bytes = together(list);
+    const most = line === 'web' ? WEB_BYTES : PACK_BYTES;
+    if (bytes > most) add(`The ${what} are ${bytes} bytes together\nThe library takes at most ${most}`);
   }
-  for (const f of web) if (!f.bytes || f.bytes > MAX_BYTES) out.push(issue(lineOf(code, 'web'), `web/${f.name} is ${f.bytes} bytes\nA file has 1 to ${MAX_BYTES}`, 'library'));
+  for (const f of web) if (!f.bytes || f.bytes > WEB_FILE_BYTES) out.push(issue(lineOf(code, 'web'), `web/${f.name} is ${f.bytes} bytes\nA file has 1 to ${WEB_FILE_BYTES}`, 'library'));
+  const requires = value(code, 'requires');
+  if (!(requires && VERSION.test(requires) && !older(requires, SINCE.webMore))) {
+    const large = web.find((f) => f.bytes > WEB_OLD.fileBytes);
+    const what = large ? `web/${large.name} is over ${WEB_OLD.fileBytes / 1024} KB`
+      : together(web) > WEB_OLD.bytes ? `The web files are over ${WEB_OLD.bytes / 1024} KB together` : null;
+    const mark = commentLang(code) === 'js' ? '//' : '--';
+    if (what) out.push(issue(lineOf(code, requires ? 'requires' : 'web'), `${what}, so it needs \`${mark} @requires ${SINCE.webMore}\` or newer`, 'library'));
+  }
+  const add = (text) => out.push(issue(lineOf(code, 'data'), text, 'library'));
+  const mb = (n) => n / (1024 * 1024);
+  for (const n of header.data) if (!data.some((f) => f.name === n)) add(`@data names ${n}, and there is no data/${n}`);
+  for (const f of data) {
+    if (!header.data.includes(f.name)) add(`data/${f.name} isn't on the plugin's @data line`);
+    if (!f.bytes) add(`data/${f.name} is empty`);
+    if (f.bytes > DATA_FILE_BYTES) add(`data/${f.name} is ${f.bytes} bytes\nA data file has at most ${mb(DATA_FILE_BYTES)} MB`);
+  }
+  if (together(data) > DATA_BYTES) add(`The data files are ${together(data)} bytes together\nA plugin can have at most ${mb(DATA_BYTES)} MB`);
   return out;
 }
 
